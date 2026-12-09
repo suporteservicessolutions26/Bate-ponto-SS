@@ -171,6 +171,15 @@
     #relatorioMensal article,#listaPendenciasGestor article { padding:10px 0; border-bottom:1px solid #80959b66; }
     #relatorioMensal p { margin:.4em 0; }
     @media print { body.imprimindo-ponto > :not(#copiaEspelho) { display:none!important; } #copiaEspelho { color:black; background:white; font:12pt sans-serif; } #copiaEspelho article { break-inside:avoid; } }
+      #formCentro { max-width:min(92vw,32rem); color:inherit; background:var(--card-bg,#183040); border:1px solid #82959a; border-radius:12px; }
+    #formCentro label { display:block; margin:.75em 0; } #formCentro input,#formCentro select {display:block;max-width:100%;width:100%;box-sizing:border-box}
+    #formCentro::backdrop {background:#0009} #centroOperacoes button,.acoes-batida button,#acoesMesPonto button,#alternarDiscreto {min-height:44px;margin:3px;padding:7px 12px}
+    .grade-mensal {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+    .grade-mensal button {min-height:44px;padding:3px;font-size:.83rem}
+    .grade-mensal [data-situacao="Incompleta"] {border:2px solid #c97416}
+    .grade-mensal [data-situacao="Em análise"] {border:2px dashed #697cd2}
+    body.discreto #tela-app > :not(#tab-jornada):not(#reciboPonto),body.discreto #tab-jornada > :not(#painelHoje):not(#alternarDiscreto),body.discreto #painelHoje > :not(.jornada-painel),body.discreto #lembreteSaida,body.discreto #containerMuralAtivo {display:none!important}
+    @media print {.acoes-batida,.grade-mensal,.ocultar-impressao {display:none!important}}
   </style>
 </head>
 <body>
@@ -382,6 +391,7 @@
 
     <!-- TELA APP -->
     <div id="tela-app" style="display: none;">
+      <div id="bloqueioAgenda" class="jornada-historico" hidden></div><button id="voltarAoPonto" hidden onclick="this.hidden=true;campoPonto('bloqueioAgenda').hidden=true;abrirAba('tab-jornada',campoPonto('btnMinhaJornada'))">Voltar para registrar a saída</button>
       <div id="reciboPonto" role="status" aria-live="polite" hidden></div>
       <div class="tabs">
         <button class="tab-btn active" id="btnMinhaJornada" onclick="abrirAba('tab-jornada', this)">Minha jornada</button>
@@ -440,16 +450,25 @@
             </form>
           </details><p id="avisoAjuste" role="status"></p><ul id="pedidosJornada" aria-label="Solicitações de ajuste"></ul>
         </div>
+      <button type="button" id="alternarDiscreto" onclick="modoDiscreto()" aria-pressed="false">Modo discreto</button>
+      <details class="jornada-historico controle-ponto" id="centroOperacoes" ontoggle="if(this.open) carregarCentro()">
+        <summary>Equipe, pedidos e banco de horas</summary><p id="avisoCentro" role="status"></p>
+        <div id="menuCentro"></div><div id="resultadoCentro" aria-live="polite"></div><div id="pedidosCentro"></div>
+      </details>
+      <dialog id="formCentro"><form method="dialog"><h3></h3><div></div><button value="confirmar">Confirmar</button> <button value="cancelar" formnovalidate>Cancelar</button></form></dialog>
       <details class="jornada-historico controle-ponto" id="secEspelho" ontoggle="if(this.open && !document.getElementById('mesEspelho').value) abrirMesPonto()">
           <summary>Espelho mensal e histórico de alterações</summary>
           <label>Mês <input type="month" id="mesEspelho" onchange="consultarEspelho()"></label>
           <div id="relatorioMensal" aria-live="polite"></div>
-          <button id="imprimirEspelho" type="button" hidden onclick="imprimirMensal()">Imprimir ou salvar PDF</button>
+          <div id="acoesMesPonto"></div><button id="imprimirEspelho" type="button" hidden onclick="imprimirMensal()">Imprimir ou salvar PDF</button>
         </details>
         <details class="jornada-historico controle-ponto" id="secGestor" hidden ontoggle="if(this.open) iniciarGestao()">
           <summary>Gestão de escalas e pendências</summary>
           <label>Colaborador <select id="pessoaGestao" onchange="selecionarGestao()"></select></label>
           <fieldset><legend>Escala e meta semanal</legend>
+            <label><input type="checkbox" id="abaterAusencia" checked> Descontar da meta as ausências aprovadas</label>
+            <label>Vigente a partir de <input type="date" id="vigenciaEscala"></label>
+            <label>Carga diária em horas (segunda a domingo, separadas por espaço) <input id="cargaDiaria" placeholder="8 8 8 8 8 0 0"></label>
             <label>Entrada prevista <input type="time" id="inicioEscala"></label>
             <label>Saída prevista <input type="time" id="fimEscala"></label>
             <label>Horas semanais <input type="number" min="0.25" max="168" step="0.25" id="metaEscala"></label>
@@ -1921,7 +1940,7 @@
       document.getElementById('semanaSeguinte').disabled = !semana || !referenciaSemana;
       document.getElementById('semanaAtual').disabled = !referenciaSemana;
       document.getElementById('semanaTotal').textContent = semana ? horasSemana(semana.minutos) + ' em jornadas encerradas' + (jornadaEmCache ? ' · Última consulta salva' : '') : 'Conecte-se para consultar a semana.';
-      document.getElementById('metaSemana').textContent = semana && jornada.meta ? horasSemana(semana.minutos) + ' de ' + jornada.meta + 'h previstas' + (semana.dias.some(d => /aberto|andamento|Falta/.test(d.estado)) ? ' · Há jornadas em aberto' : '') : '';
+      document.getElementById('metaSemana').textContent = semana && jornada.meta != null ? horasSemana(semana.minutos) + ' de ' + jornada.meta + 'h previstas' + (jornada.abono ? ' · '+jornada.abono+'h de ausência aprovada' : '') + (semana.dias.some(d => /aberto|andamento|Falta/.test(d.estado)) ? ' · Há jornadas em aberto' : '') : '';
       if (!semana) return;
       for (const [i, dia] of semana.dias.entries()) {
         const botao = document.createElement('button'), valor = document.createElement('strong');
@@ -1974,20 +1993,29 @@
     function textoPonto(pai, tag, texto) {
       const el = document.createElement(tag); el.textContent = texto; pai.append(el); return el;
     }
-    function listarBatidasRelatorio(pai, batidas) {
+    function listarBatidasRelatorio(pai, batidas, propria = false) {
       for (const b of batidas) {
         const rotulo = b.dataHora.slice(0,16) + ' · ' + b.tipo;
+        if (propria && b.linha) {
+          const controles = document.createElement('span'); controles.className = 'acoes-batida';
+          botaoCentro(controles,'Corrigir batida',()=>corrigirBatidaCentro(b));
+          botaoCentro(controles,'Comprovante',()=>baixarComprovante(b)); pai.append(controles);
+        }
         if (!b.auditoria) { textoPonto(pai, 'p', rotulo); continue; }
         const detalhe = document.createElement('details'); pai.append(detalhe);
         textoPonto(detalhe, 'summary', rotulo + ' · Ver ajuste');
-        const a = b.auditoria;
+        let a = b.auditoria;
+        while (a) {
+          if (a.operacao) textoPonto(detalhe,'p',a.operacao+' · Original: '+a.tipoOriginal+' em '+a.original);
         textoPonto(detalhe,'p',a.legado || 'Aprovado por ' + a.gestor + ' em ' + a.decisao + ' · Motivo: ' + a.motivo);
-        for (const m of a.alteracoes || []) textoPonto(detalhe,'p','Saída ' + m.saida + ' · Trabalhadas: ' + (m.antes && m.antes.total || '—') + ' → ' + m.depois.total + ' · Extras: ' + (m.antes && m.antes.extra || '—') + ' → ' + m.depois.extra);
+        for (const m of a.alteracoes || []) textoPonto(detalhe,'p','Saída ' + m.saida + ' · Trabalhadas: ' + (m.antes && m.antes.total || '—') + ' → ' + (m.depois && m.depois.total || '—') + ' · Extras: ' + (m.antes && m.antes.extra || '—') + ' → ' + (m.depois && m.depois.extra || '—'));
+          a = a.anterior;
+        }
       }
     }
     async function consultarEspelho(diaFoco = '') {
       const painel = campoPonto('relatorioMensal'), versao = ++consultaEspelho;
-      painel.textContent = 'Consultando…'; campoPonto('imprimirEspelho').hidden = true;
+      campoPonto('acoesMesPonto').replaceChildren(); painel.textContent = 'Consultando…'; campoPonto('imprimirEspelho').hidden = true;
       try {
         const r = await apiControle('espelhoMensal',{ mes:campoPonto('mesEspelho').value, colaborador:pessoaEspelho });
         if (versao !== consultaEspelho) return;
@@ -1995,6 +2023,7 @@
         textoPonto(painel,'p','Trabalhadas: ' + r.total + ' · Pausa: ' + r.pausa + ' · Extras: ' + r.extra);
         if (!r.turnos.length) textoPonto(painel,'p','Nenhuma batida neste mês.');
         let foco;
+        montarControlesMes(painel,r);
         const dias = new Map();
         for (const turno of r.turnos) {
           if (!dias.has(turno.data)) dias.set(turno.data, []);
@@ -2010,7 +2039,7 @@
           for (const t of turnos) {
           const artigo = document.createElement('article'); painel.append(artigo);
           textoPonto(artigo,'h4',t.data + ' · ' + t.estado);
-          listarBatidasRelatorio(artigo,t.batidas);
+          listarBatidasRelatorio(artigo,t.batidas,r.nome === usuarioAutenticado);
           if (t.estado === 'Encerrada') textoPonto(artigo,'p','Trabalhadas: ' + t.total + ' · Pausa: ' + t.pausa + ' · Extras: ' + t.extra);
           if (t.data === diaFoco) foco = artigo;
           }
@@ -2039,12 +2068,14 @@
       const p = configuracaoGestao.pessoas.find(p => p.nome === campoPonto('pessoaGestao').value);
       const escala = p && p.escala || configuracaoGestao.padrao;
       campoPonto('inicioEscala').value = escala.inicio; campoPonto('fimEscala').value = escala.fim;
+      campoPonto('abaterAusencia').checked=escala.abaterAusencia!==false;
+      campoPonto('vigenciaEscala').value ||= new Date().toLocaleDateString('sv-SE'); campoPonto('cargaDiaria').value = (escala.carga || []).join(' ');
       campoPonto('metaEscala').value = escala.meta; campoPonto('herdarEscala').disabled = !(p && p.escala);
       campoPonto('espelhoGestor').disabled = !p; buscarPendencias();
     }
     async function gravarEscala(herdar) {
       try {
-        await apiControle('salvarEscala',{colaborador:campoPonto('pessoaGestao').value, inicio:campoPonto('inicioEscala').value, fim:campoPonto('fimEscala').value, meta:campoPonto('metaEscala').value, herdar});
+        await apiControle('salvarEscala',{colaborador:campoPonto('pessoaGestao').value, inicio:campoPonto('inicioEscala').value, fim:campoPonto('fimEscala').value, meta:campoPonto('metaEscala').value, vigencia:campoPonto('vigenciaEscala').value, abaterAusencia:campoPonto('abaterAusencia').checked, carga:campoPonto('cargaDiaria').value.trim() ? campoPonto('cargaDiaria').value.trim().split(/\s+/).map(n=>Number(n.replace(',','.'))) : null, herdar});
         campoPonto('retornoGestao').textContent = 'Escala salva.'; await iniciarGestao(); carregarJornada();
       } catch(e) { campoPonto('retornoGestao').textContent = e.message; }
     }
@@ -2070,6 +2101,214 @@
       } catch(e) { if (versao === consultaGestao) painel.textContent = e.message; }
     }
 
+    let estadoCentro, desvioRelogio=0;
+    function centro(comando,dados={}) {return apiControle('centroPonto',{...dados,comando});}
+    function modoDiscreto() {
+      const ativo=document.body.classList.toggle('discreto'); periodoJornada(false);
+      campoPonto('alternarDiscreto').setAttribute('aria-pressed',String(ativo)); campoPonto('alternarDiscreto').textContent=ativo?'Mostrar tela completa':'Modo discreto';
+    }
+    async function limitarRelogio() {
+      if (!navigator.onLine) return;
+      const antes=Date.now(), r=await centro('hora');
+      desvioRelogio=r.agora-(antes+Date.now())/2;
+      localStorage.setItem('ponto.desvioRelogio',JSON.stringify({ms:desvioRelogio,medido:Date.now()}));
+    }
+    window.addEventListener('online',()=>{if(usuarioAutenticado) limitarRelogio().catch(()=>{});});
+    async function permitirLogout() {
+      const fila=pendenciasBatida(usuarioAutenticado);
+      if (!fila.length) return true;
+      const lista=fila.map(b=>b.tipoRegistro+' · '+new Date(b.instante).toLocaleString('pt-BR')).join('\n');
+      if (confirm('Batidas guardadas neste aparelho:\n'+lista+'\n\nSincronizar antes de sair?')) {
+        await sincronizarBatidas(); if (!pendenciasBatida(usuarioAutenticado).length) return true;
+        alert('Ainda há batidas aguardando confirmação.');return false;
+      }
+      return confirm('Sair mantendo as batidas neste aparelho até o próximo login desta conta?');
+    }
+    function baixarPonto(nome,texto,tipo) {
+      const url=URL.createObjectURL(new Blob([texto],{type:tipo+';charset=utf-8'})),a=document.createElement('a');
+      a.href=url;a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }
+    function botaoCentro(pai,titulo,acao) {
+      const b=textoPonto(pai,'button',titulo);b.type='button';
+      b.onclick=async()=>{b.disabled=true;try{await acao();}catch(e){alert(e.message);}finally{b.disabled=false;}};
+      return b;
+    }
+    function dadosCentro(titulo,campos) {
+      const d=campoPonto('formCentro'),form=d.querySelector('form'),area=form.querySelector('div');
+      form.querySelector('h3').textContent=titulo;area.replaceChildren();d.returnValue='';
+      for(const [nome,label,tipo,opcoes,inicial] of campos) {
+        const l=textoPonto(area,'label',label), input=document.createElement(tipo==='select'?'select':'input');
+        if(tipo==='select') for(const v of opcoes) input.add(new Option(v,v)); else input.type=tipo;
+        input.name=nome;input.required=true;if(inicial!=null) input.value=inicial;l.append(input);
+      }
+      return new Promise(resolve=>{d.addEventListener('close',()=>resolve(d.returnValue==='confirmar'?Object.fromEntries(new FormData(form)):null),{once:true}); d.showModal();});
+    }
+    async function baixarComprovante(b) {
+      const r=await centro('comprovante',{linha:b.linha,original:b.dataHora,tipo:b.tipo});
+      baixarPonto('comprovante-'+r.id+'.txt',['Comprovante de batida',r.nome,r.tipo,r.data,'Identificador: '+r.id].join('\n'),'text/plain');
+      b.id=r.id;
+    }
+    async function corrigirBatidaCentro(b) {
+      const resposta=dadosCentro('Corrigir '+b.tipo+' · '+b.dataHora,[
+        ['operacao','Pedido','select',['Alterar horário','Remover duplicata']],
+        ['novo','Novo horário','datetime-local',null,b.dataHora.slice(0,10).split('/').reverse().join('-')+'T'+b.dataHora.slice(11,16)],
+        ['motivo','Motivo','text']
+      ]);
+      const campos=campoPonto('formCentro').querySelector('form').elements;
+      campos.operacao.onchange=()=>{
+        const remover=campos.operacao.value==='Remover duplicata';
+        campos.novo.disabled=remover; campos.novo.parentElement.hidden=remover;
+      };
+      const dados=await resposta;if(!dados)return;
+      await centro('edicao',{...dados,linha:b.linha,id:b.id,tipo:b.tipo,original:b.dataHora});
+      alert('Pedido enviado para análise.');if(campoPonto('secEspelho').open) await consultarEspelho();await carregarJornada();
+    }
+    function imprimirCsvMes(r) {
+      const dados=[];
+      const grupos=new Map();
+      for (const t of r.turnos) { if(!grupos.has(t.data)) grupos.set(t.data,[]);grupos.get(t.data).push(t); }
+      for (const [dia,turnos] of grupos) {
+        const soma=k=>horasSemana(turnos.filter(t=>t.estado==='Encerrada').reduce((v,t)=>{const [h,m]=t[k].split(':').map(Number);return v+60*h+m;},0));
+        dados.push([r.nome,dia,soma('total'),soma('pausa'),soma('extra'),[...new Set(turnos.map(t=>t.estado))].join(' / ')]);
+      }
+      salvarCsvDiario('ponto-'+r.nome+'-'+r.mes+'.csv',dados);
+    }
+    function salvarCsvDiario(arquivo,dados) {
+      const csv=v=>'"'+String(v??'').replace(/^[=+@-]/,c=>"'"+c).replace(/"/g,'""')+'"';
+      const cabecalho=['Colaborador','Data','Trabalhadas','Pausas','Extras','Situação'];
+      baixarPonto(arquivo,'\uFEFF'+[cabecalho,...dados].map(l=>l.map(csv).join(';')).join('\r\n'),'text/csv');
+    }
+    function montarControlesMes(painel,r) {
+      const a=campoPonto('acoesMesPonto');a.replaceChildren();
+      const propria=r.nome===usuarioAutenticado,admin=perfilAutenticado==='Admin';
+      textoPonto(painel,'p',(r.fechado?'Período fechado':'Período aberto')+' · '+(r.conferencia===null?'Aguardando conferência':r.conferencia.length?'Revisar alterações em '+r.conferencia.join(', '):'Conferido'));
+      const calendario=textoPonto(painel,'details','');calendario.className='ocultar-impressao';textoPonto(calendario,'summary','Calendário de pendências');
+      textoPonto(calendario,'p','✓ Completa · ! Incompleta · … Em análise · — Sem batidas');
+      const grade=textoPonto(calendario,'div','');grade.className='grade-mensal';
+      for(const dia of ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom']) textoPonto(grade,'span',dia);
+      const [ano,mes]=r.mes.split('-').map(Number),inicio=(new Date(ano,mes-1,1).getDay()+6)%7;
+      for(let i=0;i<inicio;i++)textoPonto(grade,'span','');
+      const detalheDia=textoPonto(calendario,'div','');
+      for(let i=1;i<=new Date(ano,mes,0).getDate();i++) {
+        const dia=String(i).padStart(2,'0')+'/'+r.mes.slice(5)+'/'+ano,turnos=r.turnos.filter(t=>t.data===dia);
+        const status=(r.pendentes||[]).includes(dia)?'Em análise':!turnos.length?((r.faltantes||[]).includes(dia)?'Incompleta':'Sem batidas'):turnos.some(t=>t.estado!=='Encerrada')?'Incompleta':'Completa';
+        const b=botaoCentro(grade,i+' '+({'Em análise':'…','Sem batidas':'—','Incompleta':'!','Completa':'✓'}[status]),()=>{
+          const art=[...painel.querySelectorAll('article')].find(v=>v.querySelector('h4')?.textContent.startsWith(dia));
+          if(art) art.scrollIntoView({block:'center'});
+          detalheDia.replaceChildren();textoPonto(detalheDia,'p',dia+' · '+status+(turnos.length?'':' · Nenhuma batida registrada'));
+          if(propria && !r.fechado) botaoCentro(detalheDia,'Pedir ajuste para este dia',()=>abrirAjusteDia(dia,turnos.length?'Saída':'Entrada'));
+        });b.dataset.situacao=status;b.setAttribute('aria-label',dia+' · '+status);
+      }
+      if(propria) {
+        botaoCentro(a,'Conferi meu ponto',async()=>{await centro('conferir',{mes:r.mes});await consultarEspelho();});
+        botaoCentro(a,'Encontrei uma divergência',async()=>{const v=await dadosCentro('Dia da divergência',[['dia','Dia','date',null,r.mes+'-01']]);if(v){if(!v.dia.startsWith(r.mes))throw Error('Escolha um dia deste mês.');abrirAjusteDia(v.dia.split('-').reverse().join('/'),'Entrada');}});
+      }
+      if(admin) {
+        botaoCentro(a,'Exportar CSV diário',()=>imprimirCsvMes(r));
+        botaoCentro(a,r.fechado?'Reabrir período':'Fechar período',async()=>{
+          const motivo=r.fechado?prompt('Motivo da reabertura'):'';if(r.fechado&&!motivo)return;
+          if(!confirm((r.fechado?'Reabrir ':'Fechar ')+r.mes+' para '+r.nome+'?'+(!r.fechado&&r.faltantes?.length?'\\nDias previstos sem batidas: '+r.faltantes.join(', '):'')))return;
+          await centro(r.fechado?'reabrir':'fechar',{mes:r.mes,pessoa:r.nome,motivo});await consultarEspelho();
+        });
+      }
+      for(const x of r.internas||[]) textoPonto(painel,'p',x.data+' · Atividade interna · '+x.descricao);
+      for(const x of r.removidas||[]) textoPonto(painel,'p',x.data+' · Duplicata removida · '+x.auditoria.gestor+' · '+x.auditoria.motivo);
+    }
+    async function carregarCentro() {
+      const menu=campoPonto('menuCentro'),pedidos=campoPonto('pedidosCentro'),aviso=campoPonto('avisoCentro');
+      menu.replaceChildren();pedidos.replaceChildren();
+      botaoCentro(menu,'Verificar modo offline',verificarOffline);
+      aviso.textContent='Consultando pedidos…';
+      try { estadoCentro=await centro('painel'); }catch(e){aviso.textContent=e.message;return;}
+      aviso.textContent='';
+      const {nomes,admin,delegado,eventos}=estadoCentro;
+      const hoje=new Date().toLocaleDateString('sv-SE');
+      const pessoa=['pessoa','Colaborador','select',nomes], colega=['pessoa','Colega','select',nomes.filter(n=>n!==usuarioAutenticado)];
+      const dia=['dia','Data do seu turno','date',null,hoje], motivo=['motivo','Motivo','text'];
+      function formulario(label,cmd,campos) {
+        botaoCentro(menu,label,async()=>{const v=await dadosCentro(label,campos);if(!v)return;
+          await centro(cmd,v);await carregarCentro();aviso.textContent='Registro salvo.';});
+      }
+      formulario('Registrar atividade interna','atividade',[['motivo','Atividade realizada na base','text']]);
+      formulario('Solicitar hora extra','extra',[['cliente','Cliente ou atividade','text'],['minutos','Previsão em minutos','number'],motivo]);
+      formulario('Solicitar troca de turno','troca',[colega,dia,['outroDia','Data do turno do colega','date',null,hoje]]);
+      botaoCentro(menu,'Quem está de plantão?',async()=>{
+        const v=await dadosCentro('Cobertura prevista',[['quando','Data e horário na escala','datetime-local']]);if(!v)return;
+        const r=await centro('cobertura',v);campoPonto('resultadoCentro').textContent='Cobertura em '+v.quando.replace('T',' ')+' · '+(r.nomes.join(', ')||'Nenhum turno previsto.');
+      });
+      botaoCentro(menu,'Extrato do banco de horas',async()=>{
+        const v=await dadosCentro('Extrato do banco',[...(admin?[pessoa]:[]),['mes','Mês','month',null,mesPonto()]]);if(!v)return;
+        const r=await centro('extrato',v),area=campoPonto('resultadoCentro');area.replaceChildren();
+        const mes=d=>d.slice(6,10)+'-'+d.slice(3,5), fmt=min=>(min<0?'−':'')+horasSemana(Math.abs(min));
+        let saldo=r.itens.filter(i=>mes(i.data)<v.mes).reduce((a,i)=>a+i.minutos,0);
+        textoPonto(area,'h4','Banco · '+(v.pessoa||usuarioAutenticado)+' · '+v.mes);
+        textoPonto(area,'p','Regra: '+(r.regra==='extras'?'extras das jornadas e lançamentos do gestor':'lançamentos do gestor')+' · Saldo inicial: '+fmt(saldo));
+        for(const i of r.itens.filter(i=>mes(i.data)===v.mes)){saldo+=i.minutos;textoPonto(area,'p',i.data+' · '+i.motivo+' · '+fmt(i.minutos));}
+        textoPonto(area,'strong','Saldo final: '+fmt(saldo));
+      });
+      if (admin) {
+        formulario('Delegar aprovações de ponto','delegar',[colega,['inicio','Início da delegação','date',null,hoje],['fim','Último dia','date'],motivo]);
+        formulario('Crédito ou compensação','banco',[pessoa,['minutos','Minutos (positivo para crédito, negativo para compensação)','number'],motivo]);
+        botaoCentro(menu,'Exportar CSV da equipe',async()=>{
+          const v=await dadosCentro('Exportar registros por colaborador e dia',[['mes','Mês','month',null,mesPonto()]]);if(!v)return;
+          const r=await centro('exportarEquipe',v);
+          salvarCsvDiario('ponto-equipe-'+v.mes+'.csv',r.dados);
+        });
+        formulario('Regra do banco','regraBanco',[['regra','Créditos (manual ou incluir extras das jornadas)','select',['manual','extras']]]);
+        botaoCentro(menu,'Verificar cobertura das visitas',async()=>{
+          const v=await dadosCentro('Visitas que ultrapassam o turno',[['dia','Data da agenda','date',null,hoje],['minutos','Duração prevista da visita em minutos','number',null,60]]);if(!v)return;
+          const r=await centro('visitas',v),area=campoPonto('resultadoCentro');area.replaceChildren();
+          if(!r.lista.length)textoPonto(area,'p','Todas as visitas consultadas têm cobertura.');
+          for(const visita of r.lista) {
+            const linha=textoPonto(area,'p',visita.cliente+' · '+visita.horario+' · '+visita.tecnico);
+            if(!visita.nomes.length){linha.append(' · Sem substituto com cobertura');continue;}
+            botaoCentro(linha,'Transferir visita',async()=>{const escolhido=await dadosCentro('Transferir '+visita.cliente,[['pessoa','Técnico com cobertura','select',visita.nomes]]);if(!escolhido)return;
+              await centro('reatribuir',{...v,...escolhido,linha:visita.linha});linha.textContent='Visita transferida para '+escolhido.pessoa;});
+          }
+        });
+      }
+      for(const pedido of estadoCentro.pedidos) {
+        const a=document.createElement('article');pedidos.append(a);
+        textoPonto(a,'h4',pedido.nome+' · '+pedido.tipo+' · '+pedido.data);
+        textoPonto(a,'p',pedido.estado+' · '+pedido.motivo);
+        for(const m of pedido.conversa)textoPonto(a,'p',m.autor+' · '+m.data+' · '+m.texto);
+        const gestor=admin||delegado;
+        if(gestor && pedido.estado==='Pendente'){
+          botaoCentro(a,'Ver impacto e aprovar',async()=>{await julgar(pedido.linha,'Aprovado',pedido.nome,pedido.tipo,pedido.data,pedido.motivo);await carregarCentro();});
+          botaoCentro(a,'Recusar ajuste',async()=>{await julgar(pedido.linha,'Recusado',pedido.nome,pedido.tipo,pedido.data,pedido.motivo);await carregarCentro();});
+        }
+        if(gestor && pedido.estado==='Pendente'||pedido.nome===usuarioAutenticado && pedido.estado==='Complemento'){
+          const label=pedido.estado==='Complemento'?'Responder no pedido':'Solicitar complemento';
+          botaoCentro(a,label,async()=>{const v=await dadosCentro(label,[['motivo','Mensagem','text']]);if(v){await centro(pedido.estado==='Complemento'?'responder':'complemento',{linha:pedido.linha,...v});await carregarCentro();}});
+        }
+      }
+      for(const e of eventos.slice().reverse()) {
+        const a=document.createElement('article');pedidos.append(a);
+        textoPonto(a,'h4',e.tipo+' · '+e.autor+' · '+e.estado);
+        const d=e.dados;
+        const texto=e.tipo==='Troca'?d.dia+' ↔ '+d.pessoa+' · '+d.outroDia:e.tipo==='Hora extra'?d.cliente+' · '+d.motivo+' · '+d.minutos+' min solicitados · '+(e.estado==='Aprovado'?d.minutos:0)+' min autorizados · '+e.realizado+(d.entrada?' extras no turno':' extras no dia'):e.tipo==='Delegação'?d.pessoa+' · '+d.inicio+' a '+d.fim:[d.colaborador,d.mes,d.minutos!=null?d.minutos+' min':'',d.motivo].filter(Boolean).join(' · ');
+        textoPonto(a,'p',texto);if(e.decisao)textoPonto(a,'p','Decisão de '+e.decisao.autor+' · '+e.decisao.data);
+        if(e.estado==='Aguardando colega'&&d.pessoa===usuarioAutenticado || admin&&e.estado==='Pendente'){
+          for(const aceitar of [true,false])botaoCentro(a,aceitar?'Aceitar':'Recusar',async()=>{await centro('decidir',{evento:e.id,aceitar});await carregarCentro();await carregarJornada();});
+        }
+      }
+    }
+    async function verificarOffline() {
+      const area=campoPonto('resultadoCentro');area.replaceChildren();
+      let disco=false;
+      const teste='ponto.teste.'+crypto.randomUUID();
+      try{localStorage.setItem(teste,teste);disco=localStorage.getItem(teste)===teste;localStorage.removeItem(teste);}catch{disco=false;}
+      let tela=false;
+      if ('caches' in window && 'serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        const chave=new URL('./index.html',location.href).href;
+        for(const nome of (await caches.keys()).filter(n=>n.startsWith('portal-ss-'))){if(await (await caches.open(nome)).match(chave)){tela=true;break;}}
+      }
+      textoPonto(area,'p','Tela disponível sem internet: '+(tela?'sim':'ainda não confirmada neste navegador'));
+      textoPonto(area,'p','Gravação de batidas neste aparelho: '+(disco?'disponível':'indisponível'));
+      const ultima=localStorage.getItem('ponto.sync.'+usuarioAutenticado);
+      textoPonto(area,'p','Última confirmação neste aparelho: '+(ultima?new Date(ultima).toLocaleString('pt-BR'):'sem registro'));
+      if(navigator.onLine){await limitarRelogio();textoPonto(area,'p','Diferença entre aparelho e servidor: '+Math.round(Math.abs(desvioRelogio)/1000)+' segundos.');}
+    }
     function listarSincronizacao() {
       const fila = pendenciasBatida(usuarioAutenticado), lista = document.getElementById('listaSync');
       document.getElementById('tituloSync').textContent = fila.length ? fila.length + ' batida(s) por confirmar' : 'Detalhes da sincronização';
@@ -2116,11 +2355,12 @@
       }
       const hoje = new Intl.DateTimeFormat('pt-BR', { timeZone: jornada.fuso, day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date());
       el('jornadaData').textContent = hoje + (jornadaEmCache ? ' · Última consulta salva' : '');
-      function adicionar(hora, tipo) {
+      function adicionar(hora, tipo, confirmada) {
         const item = document.createElement('li'), tempo = document.createElement('time');
         tempo.textContent = hora; item.append(tempo, document.createTextNode(tipo)); lista.append(item);
+        if(confirmada && confirmada.linha){const op=textoPonto(item,'details','');textoPonto(op,'summary','Opções');botaoCentro(op,'Corrigir batida',()=>corrigirBatidaCentro(confirmada));botaoCentro(op,'Comprovante',()=>baixarComprovante(confirmada));}
       }
-      if (jornada.dia === hoje) jornada.batidas.forEach(b => adicionar(b.dataHora.split(' ')[1].slice(0, 5), b.tipo));
+      if (jornada.dia === hoje) jornada.batidas.forEach(b => adicionar(b.dataHora.split(' ')[1].slice(0, 5), b.tipo,b));
       for (const batida of fila) {
         const instante = new Date(batida.instante);
         if (instante.toLocaleDateString('pt-BR', { timeZone: jornada.fuso }) === hoje)
@@ -2221,7 +2461,8 @@
           if (!navigator.onLine) break;
           let res;
           try { res = await callAPI('registrarPonto', dados); } catch (err) { break; }
-          if (!res || res.sessaoExpirada || res.tentarNovamente || (!res.erro && !res.sucesso)) break;
+          if (res && res.sucesso) localStorage.setItem('ponto.sync.'+nome,new Date().toISOString());
+        if (!res || res.sessaoExpirada || res.tentarNovamente || (!res.erro && !res.sucesso)) break;
           const estado = res.erro ? 'erro' : 'confirmada';
           const mensagem = res.erro ? dados.tipoRegistro + ' recusada · ' + res.erro : dados.tipoRegistro + ' confirmada · ' + res.dataHora;
           resultados.set(dados.batidaId, res);
@@ -2245,6 +2486,7 @@
     }
 
     async function enviarPonto(dados) {
+      if (Math.abs(desvioRelogio)>120000 && !confirm("O relógio do aparelho difere mais de dois minutos do servidor. Confira o horário. Continuar mesmo assim?")) return {erro:"Verifique data e hora automáticas no aparelho."};
       const nome = usuarioAutenticado;
       if (!nome) throw new Error('Entre novamente para registrar a batida.');
       const fila = pendenciasBatida(nome);
@@ -2265,7 +2507,10 @@
     setInterval(sincronizarBatidas, 30000);
 
     function entrarNoSistema(nome, perfil) {
-      usuarioAutenticado = nome; perfilAutenticado = perfil || 'Normal';
+      usuarioAutenticado = nome;
+      const medicao=JSON.parse(localStorage.getItem('ponto.desvioRelogio')||'null');
+      desvioRelogio=medicao && Math.abs(Date.now()-medicao.medido)<86400000 ? medicao.ms : 0;
+      limitarRelogio().catch(()=>{}); perfilAutenticado = perfil || 'Normal';
       document.getElementById('secGestor').hidden = perfilAutenticado !== 'Admin';
       const recibo = JSON.parse(localStorage.getItem('ponto.recibo.' + nome) || 'null');
       if (recibo) mostrarRecibo(recibo.estado, recibo.mensagem);
@@ -2284,7 +2529,7 @@
       carregarHistoricoEAtualizarBotoes(nome); carregarItinerario(true); 
     }
 
-    async function logout() { try { await callAPI('encerrarSessao'); } catch (err) { console.warn(err); } ['ponto_token', 'ponto_auth_nome', 'ponto_auth_perfil'].forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); location.reload(); }
+    async function logout() { if (!await permitirLogout()) return; try { await callAPI('encerrarSessao'); } catch (err) { console.warn(err); } ['ponto_token', 'ponto_auth_nome', 'ponto_auth_perfil'].forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); location.reload(); }
 
     function abrirAba(id, btn) {
       if (id === 'tab-jornada') carregarJornada();
@@ -2324,17 +2569,23 @@
         if(min<=0) return "00:00"; let h=Math.floor(min/60), m=min%60; return (h<10?"0"+h:h) + ":" + (m<10?"0"+m:m); 
     }
 
-    function getQtdPendenciasAgenda(ignorarLinha = null) {
-      const cacheStr = sessionStorage.getItem('cacheAgenda_' + usuarioAutenticado); if (!cacheStr) return 0;
-      try {
-         const agendaDia = JSON.parse(cacheStr), hojeStr = new Date().toLocaleDateString('pt-BR'); let qtd = 0;
-         for(let d of agendaDia) {
-             if(d.data === hojeStr && d.linha !== ignorarLinha) {
-                 if(d.status === 'Em Andamento' || d.status === 'Pendente') { let cLowerCase = d.cliente.toLowerCase(); if(!cLowerCase.includes('base') && !cLowerCase.includes('interno')) qtd++; }
-             }
-         }
-         return qtd;
-      } catch(e) { return 0; }
+    function pendenciasDaAgenda(ignorarLinha) {
+      const agenda=JSON.parse(sessionStorage.getItem('cacheAgenda_'+usuarioAutenticado)||'[]');
+      const hoje=new Date().toLocaleDateString('pt-BR');
+      return agenda.filter(d=>d.tecnico===usuarioAutenticado && d.data===hoje && d.linha!==ignorarLinha && ['Pendente','Em Andamento'].includes(d.status) && !/base|interno/i.test(d.cliente));
+    }
+    function getQtdPendenciasAgenda(ignorarLinha) { return pendenciasDaAgenda(ignorarLinha).length; }
+    function mostrarBloqueioAgenda(ignorarLinha) {
+      const lista=pendenciasDaAgenda(ignorarLinha);
+      if(!lista.length)return false;
+      const caixa=campoPonto('bloqueioAgenda');caixa.replaceChildren();
+      textoPonto(caixa,'strong','Atendimentos que precisam ser finalizados');
+      for(const v of lista)botaoCentro(caixa,v.cliente+' · '+v.horario+' · Abrir atendimento',()=>{
+        abrirAba('tab-itinerario',campoPonto('btnAbaAgenda'));
+        document.getElementById('visita-'+v.linha)?.scrollIntoView({block:'center'});
+        campoPonto('voltarAoPonto').hidden=false;
+      });
+      caixa.hidden=false;caixa.scrollIntoView({block:'center'});return true;
     }
 
     function atualizarRegraBotoes(ultimoStatus) {
@@ -2366,7 +2617,7 @@
 
     function baterPontoManual(tipo, isRapido = false) {
       if (tipo === 'Saída') { 
-         if (getQtdPendenciasAgenda() > 0) return alert("BLOQUEIO: Você possui atendimentos em aberto na agenda.");
+         if (mostrarBloqueioAgenda()) return;
          if (!confirm("Deseja encerrar o turno de hoje?")) return; 
       }
       let obs = isRapido ? "" : (document.getElementById("obsManual") ? document.getElementById("obsManual").value : "");
@@ -2489,7 +2740,8 @@
       const nomeBusca = isAdmin() ? 'Admin' : usuarioAutenticado;
       const dados = await callAPI('getItinerario', { nome: nomeBusca });
       if(forcar) hideLoading();
-      if (dados.erro || !dados || dados.length === 0) { safeSetHTML("listaItinerario", "Sua agenda está livre."); return; }
+      if (Array.isArray(dados) && !dados.length) sessionStorage.removeItem('cacheAgenda_'+usuarioAutenticado);
+      if (!dados || dados.erro || dados.length === 0) { safeSetHTML("listaItinerario", "Sua agenda está livre."); return; }
       
       sessionStorage.setItem('cacheAgenda_' + usuarioAutenticado, JSON.stringify(dados));
       const hojeStr = new Date().toLocaleDateString('pt-BR');
@@ -2527,7 +2779,7 @@
         
         let tagTecAdmin = isAdmin() ? `<small style="color:var(--warning); font-weight:bold; display:block;">👤 Técnico: ${d.tecnico}</small>` : '';
         let blocoInfo = `<div style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--border); display:flex; flex-direction:column; gap:10px;"><small style="color:var(--text-muted); font-weight:bold;">🕒 ${d.data} às ${d.horario}</small>${botoesGeo}</div>`;
-        html += `<div class="card-itinerario ${corClasse}">${prioridadeHtml}${tagTecAdmin}<strong style="font-size:1.2rem; color:#38bdf8;">${d.cliente}</strong><br><small style="color:var(--text-muted);">📍 ${d.endereco}</small>${botoesRota}${slaHtml}${blocoInfo}</div>`;
+        html += `<div id="visita-${d.linha}" class="card-itinerario ${corClasse}">${prioridadeHtml}${tagTecAdmin}<strong style="font-size:1.2rem; color:#38bdf8;">${d.cliente}</strong><br><small style="color:var(--text-muted);">📍 ${d.endereco}</small>${botoesRota}${slaHtml}${blocoInfo}</div>`;
       });
       safeSetHTML("listaItinerario", html || '<div style="text-align:center; color:var(--text-muted); font-weight:500;">Agenda livre.</div>');
     }
@@ -2541,7 +2793,7 @@
          if (confirm("Congelar o SLA (aguardando cliente)?")) { alert("SLA Pausado."); await callAPI('atualizarStatusItinerario', { linha: linhaAgenda, status: 'Pendente' }); sessionStorage.removeItem('cacheAgenda_' + usuarioAutenticado); carregarItinerario(false); }
          return;
       }
-      if (tipo.includes('Fim') && getQtdPendenciasAgenda(linhaAgenda) > 0) return alert("BLOQUEIO: Finalize os outros atendimentos da agenda antes de encerrar o expediente.");
+      if (tipo.includes('Fim') && mostrarBloqueioAgenda(linhaAgenda)) return;
       
       executarComLoader("A registar check-in...", async () => {
          let locUrl = await obterLocalizacao();
@@ -2556,7 +2808,7 @@
     function checkinAvulso(acao) {
       let elCli = document.getElementById('chkCliente'); if(!elCli) return;
       const cli = elCli.value.trim(); if(!cli) return alert("Informe o local avulso.");
-      if (acao.includes('Fim de Expediente') && getQtdPendenciasAgenda() > 0) return alert("BLOQUEIO: Finalize os atendimentos da agenda antes de encerrar.");
+      if (acao.includes('Fim de Expediente') && mostrarBloqueioAgenda()) return;
       let ehBase = cli.toLowerCase().includes('base') || cli.toLowerCase().includes('interno');
       if(acao.includes('Saí') && !ehBase) { prepararModalAvulso(acao); return; }
       
@@ -2943,25 +3195,27 @@
     }
 
     async function julgar(linha, acao, nome, tipo, dataCorreta, motivo) {
+      let revisao;
       if (acao === 'Aprovado' && !String(dataCorreta).includes(' até ')) {
         try {
           const previa = await callAPI('preverAjuste', { linha });
           if (!previa || !Array.isArray(previa.alteracoes)) return alert(previa && previa.erro || 'Prévia indisponível.');
+          revisao = previa.revisao;
           const linhas = [previa.nome + ' · ' + previa.tipo + ' · ' + previa.quando];
           for (const mudanca of previa.alteracoes) {
             linhas.push('Saída: ' + mudanca.saida);
             for (const [campo, label] of [['total','Trabalhadas'],['pausa','Pausa'],['extra','Extras']]) {
-              linhas.push(label + ': ' + (mudanca.antes && mudanca.antes[campo] || '—') + ' → ' + (mudanca.depois[campo] || '—'));
+              linhas.push(label + ': ' + (mudanca.antes && mudanca.antes[campo] || '—') + ' → ' + (mudanca.depois && mudanca.depois[campo] || '—'));
             }
           }
-          if (!previa.alteracoes.length) linhas.push('Jornada em aberto. O total será calculado ao registrar a saída.');
+          if (!previa.alteracoes.length) linhas.push(previa.edicao ? 'Sem alteração no total das jornadas encerradas.' : 'Jornada em aberto. O total será calculado ao registrar a saída.');
           if (!confirm(linhas.join('\n') + '\n\nAprovar este ajuste?')) return;
         } catch (err) { return alert('Falha ao consultar a prévia: ' + err.message); }
       }
       let motivoRecusa = "";
       if (acao === 'Recusado') { motivoRecusa = prompt("Informe o motivo da recusa para o colaborador visualizar:"); if (motivoRecusa === null) return; }
-      executarComLoader("A processar julgamento...", async () => { 
-          const res = await callAPI('julgarSolicitacao', { linha: linha, acao: acao, nome: nome, tipo: tipo, dataCorreta: dataCorreta, motivo: motivo, motivoRecusa: motivoRecusa }); 
+      return executarComLoader("A processar julgamento...", async () => { 
+          const res = await callAPI('julgarSolicitacao', { linha: linha, acao: acao, nome: nome, tipo: tipo, dataCorreta: dataCorreta, motivo: motivo, motivoRecusa: motivoRecusa, revisao }); 
           if(res.erro) alert(res.erro); else { exibirMsg(res.mensagem || "Decisão registrada.", false); carregarAprovacoes(); if (campoPonto("secGestor").open) buscarPendencias(); if (isAdmin()) carregarAusenciasEquipe(); } 
       });
     }
