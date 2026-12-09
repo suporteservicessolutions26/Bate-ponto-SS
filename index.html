@@ -180,6 +180,61 @@
     .grade-mensal [data-situacao="Em análise"] {border:2px dashed #697cd2}
     body.discreto #tela-app > :not(#tab-jornada):not(#reciboPonto),body.discreto #tab-jornada > :not(#painelHoje):not(#alternarDiscreto),body.discreto #painelHoje > :not(.jornada-painel),body.discreto #lembreteSaida,body.discreto #containerMuralAtivo {display:none!important}
     @media print {.acoes-batida,.grade-mensal,.ocultar-impressao {display:none!important}}
+      /* Identidade visual do portal e composição responsiva da jornada. */
+    :root { --bg:#101923; --card-bg:#182533; --border:#344453; --text:#f2f5f6; --text-muted:#b1bfca; --primary:#16765e; --marca:#a9f1c8; --superficie:#213342; color-scheme:dark; }
+    [data-theme="light"] { --bg:#edf2ef; --card-bg:#fff; --border:#c8d6ce; --text:#172c26; --text-muted:#4b6459; --primary:#13634d; --marca:#146649; --superficie:#e5eee8; color-scheme:light; }
+    body { min-height:100vh; background:radial-gradient(ellipse at 8% 0%,rgba(72,155,125,.12),transparent 450px),var(--bg); }
+    .container { width:100%; max-width:1040px; padding-block:12px 44px; gap:12px; }
+    .container > header { padding:8px 0 16px; gap:12px; flex-wrap:wrap; border-bottom:1px solid var(--border); }
+    .marca-portal { display:flex; align-items:center; gap:11px; color:var(--text); font-size:clamp(1.05rem,2vw,1.4rem); letter-spacing:-.045em; }
+    .marca-portal img { background:white; border-radius:12px; object-fit:contain; }
+    #subHeader { margin:3px 0 0 53px; }
+    #tela-login.box { width:min(100%,430px); margin:clamp(16px,6vh,64px) auto!important; padding:clamp(22px,5vw,40px)!important; border:1px solid var(--border); border-radius:24px; background:var(--card-bg); box-shadow:0 20px 64px #0002; }
+    #tela-login .logo-img { max-width:130px; background:white; padding:6px; }
+    .marca-login { display:block; margin:0 auto 18px; width:78px; height:78px; border-radius:16px; background:white; }
+    #tela-login h3 { color:var(--text)!important; text-align:center; font-size:1.6rem; letter-spacing:-.04em; margin-bottom:24px!important; }
+    #tela-login label,.controle-ponto label { text-transform:none; font-weight:600; letter-spacing:0; }
+    #tela-login input { border-radius:10px; background:var(--bg); color:var(--text); }
+    #tela-login .btn-login { background:#a9f1c8; color:#103728; min-height:48px; border-radius:12px; }
+    .tabs { max-width:100%; margin:0 0 12px; padding:4px; gap:4px; border:1px solid var(--border); border-radius:14px; background:var(--card-bg); }
+    .tabs .tab-btn { min-height:42px; padding:8px 14px; font-weight:650; border:0; border-radius:10px; color:var(--text-muted); }
+    .tabs .tab-btn.active { background:var(--superficie); color:var(--marca); box-shadow:inset 0 -2px var(--marca); }
+    #abasRestritas { border-color:var(--border)!important; }
+    #tab-jornada { max-width:none; }
+    #tab-jornada > .periodo-jornada { width:fit-content; padding:4px; border:1px solid var(--border); background:var(--card-bg); border-radius:24px; margin:16px 0; }
+    #tab-jornada > .periodo-jornada button { border:0; min-width:78px; min-height:38px; border-radius:22px; }
+    .periodo-jornada [aria-pressed=true] { background:var(--superficie); color:var(--marca); }
+    .jornada-painel { position:relative; isolation:isolate; overflow:hidden; padding:clamp(22px,4vw,38px); border:1px solid #427b72; border-radius:22px; background:linear-gradient(125deg,#103c40,#194c48 68%,#286049); color:#fff; }
+    .jornada-painel::before { content:""; position:absolute; z-index:-1; pointer-events:none; width:65%; height:100%; right:0; top:0; background:repeating-radial-gradient(circle at 105% -10%,transparent 0 22px,#b8f6ca1c 23px,transparent 25px 43px); mask-image:linear-gradient(90deg,transparent,#000 45%); }
+    .jornada-topo { gap:6px; }
+    .jornada-topo h2 { font-size:clamp(1.35rem,3vw,2rem); line-height:1.15; font-weight:650; letter-spacing:-.045em; }
+    #jornadaData { font-size:.86rem; color:#d1e9df; }
+    #horaJornada { display:block; margin:24px 0 6px; font-size:clamp(3.3rem,8vw,5.4rem); font-weight:650; letter-spacing:-.075em; line-height:1; font-variant-numeric:tabular-nums; }
+    #jornadaEstado { margin:10px 0 20px; color:#e0eee7; }
+    #jornadaAcao { border-radius:12px; background:#b7f3c9; color:#143828; box-shadow:0 3px 12px #08292240; }
+    #jornadaAcao:disabled { background:#c4d4cc; }
+    #jornadaSaida { border-radius:12px; }
+    .jornada-historico { border:1px solid var(--border); border-radius:18px; background:var(--card-bg); padding:clamp(16px,3vw,24px); }
+    .jornada-historico h3 { font-size:1.15rem; letter-spacing:-.025em; }
+    .historico-hoje h3 { margin-bottom:12px; }
+    #jornadaLista li { grid-template-columns:3.8em minmax(0,1fr) auto; align-items:baseline; border-color:var(--border); gap:8px; }
+    #jornadaLista li:last-child { border-bottom:0; }
+    #jornadaLista time { color:var(--marca); }
+    #jornadaLista summary { cursor:pointer; color:var(--text-muted); font-size:.82rem; }
+    #jornadaLista details[open] { grid-column:1 / -1; }
+    #jornadaVazia:not(:empty) { padding:18px 12px; border:1px dashed var(--border); border-radius:10px; color:var(--text-muted); }
+    #tab-jornada .controle-ponto { margin:0 0 9px; padding:12px 18px; }
+    .controle-ponto > summary { padding:9px 0; }
+    .controle-ponto summary::marker,#ajusteJornada summary::marker,#detalhesSync summary::marker { color:var(--marca); }
+    #alternarDiscreto,.controle-ponto button:not(.jornada-principal),#formCentro button { border:1px solid var(--border); background:var(--superficie); color:var(--text); border-radius:9px; }
+    #alternarDiscreto { padding:6px 13px; margin:0 0 14px; }
+    #formCentro { margin:auto; padding:22px; border-radius:18px; background:var(--card-bg); color:var(--text); }
+    #formCentro h3 { margin-bottom:16px; } #formCentro button {padding:10px 16px; min-height:44px;}
+    #secGestor input[type=checkbox] { width:auto; margin:0 6px 0 0; }
+    :where(button,summary,a):focus-visible { outline:3px solid #41b78c; outline-offset:3px; }
+    @media(min-width:760px) { #painelHoje:not([hidden]) {display:grid;grid-template-columns:1.12fr 1fr;column-gap:16px;align-items:start;} .historico-hoje {grid-column:2;grid-row:1;} #resumoSaida {grid-column:1 / -1;grid-row:2;} }
+    @media(max-width:520px) {body{padding-inline:12px;} .container{padding-top:6px;} .container > header{padding-bottom:10px;} .tabs .tab-btn{flex:0 0 auto;} #jornadaData{width:100%;} .jornada-painel{padding:22px;} #horaJornada{margin-top:18px;} .jornada-historico{padding:16px;} }
+    @media(prefers-reduced-motion:reduce) {*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;} }
   </style>
 </head>
 <body>
@@ -364,12 +419,12 @@
   <div class="container">
     <header>
       <div>
-        <h2>Portal Services & Solutions</h2>
+        <h2 class="marca-portal"><img src="./icone-192.png" width="42" height="42" alt=""><span>Services &amp; Solutions</span></h2>
         <p style="color:var(--text-muted); font-size:0.85rem;" id="subHeader">Acesso Técnico & Operacional</p>
       </div>
       <div style="display:flex; gap:10px; align-items:center;">
          <button class="btn-logout" style="font-size:1.1rem; padding:6px 10px; border-color:rgba(239,68,68,0.4); color:#fca5a5;" onclick="acionarSOSPlantao()" title="SOS Supervisão">🚨 SOS</button>
-         <button class="btn-logout" style="font-size:1.3rem; padding:6px 10px; border:none;" onclick="toggleTema(); hapticFeedback()">🌓</button>
+         <button class="btn-logout" style="font-size:1.3rem; padding:6px 10px; border:none;" aria-label="Alternar tema" onclick="toggleTema(); hapticFeedback()">🌓</button>
          <button id="btnForceReload" class="btn-logout" style="font-size:1.1rem; padding:6px 10px;" onclick="forcarAtualizacaoSistema()" title="Atualizar App">🔄</button>
          <button id="btnSair" class="btn-logout" style="display:none;" onclick="logout()">Sair</button>
       </div>
@@ -384,8 +439,8 @@
     <div id="tela-login" class="box" style="margin-top: 40px; padding: 40px 20px;">
       <div style="text-align: center; margin-bottom: 30px;"><img src="./LogoSS.png" alt="Logo SS" class="logo-img" onerror="this.style.display='none'"></div>
       <h3 style="margin-bottom: 30px; text-align: center; font-weight:800; font-size:1.5rem; color:#38bdf8;">Acesso ao Portal</h3>
-      <label>Usuário</label><input type="text" id="loginUser" placeholder="O seu utilizador" autocomplete="off" />
-      <label>Senha</label><input type="password" id="loginSenha" placeholder="A sua palavra-passe" />
+      <label for="loginUser">Usuário</label><input type="text" id="loginUser" placeholder="O seu utilizador" autocomplete="username" />
+      <label for="loginSenha">Senha</label><input type="password" id="loginSenha" autocomplete="current-password" placeholder="A sua palavra-passe" />
       <button class="btn btn-login" style="margin-top:20px;" onclick="fazerLogin(); hapticFeedback()">Entrar no Sistema</button>
     </div>
 
@@ -427,6 +482,7 @@
         <div id="painelHoje"><div class="jornada-painel">
           <header class="jornada-topo"><h2 id="tituloJornada">Minha jornada</h2><span id="jornadaData"></span></header>
           <aside id="lembreteSaida" hidden role="status"><strong>Confira a saída desta jornada</strong><p id="textoLembrete"></p><button type="button" onclick="consultarTurnoAberto()">Ver batidas do turno</button></aside>
+          <time id="horaJornada" aria-label="Horário atual">--:--</time>
           <p id="jornadaEstado" role="status">Consultando as batidas…</p>
           <button id="jornadaAcao" class="jornada-principal" disabled onclick="acionarJornada(this.dataset.tipo)">Aguarde</button>
           <button id="jornadaSaida" class="jornada-secundaria" hidden onclick="acionarJornada('Saída')">Encerrar jornada</button>
@@ -435,7 +491,7 @@
           <h3>Resumo da jornada</h3><p id="resumoHorario"></p>
           <dl class="metricas-jornada"><div><dt>Trabalhadas</dt><dd id="resumoTotal"></dd></div><div><dt>Em pausa</dt><dd id="resumoPausa"></dd></div><div id="blocoExtra"><dt>Extras</dt><dd id="resumoExtra"></dd></div></dl>
         </section>
-        <div class="jornada-historico"><h3>Batidas de hoje</h3><ol id="jornadaLista"></ol><p id="jornadaVazia"></p>
+        <div class="jornada-historico historico-hoje"><h3>Batidas de hoje</h3><ol id="jornadaLista"></ol><p id="jornadaVazia"></p>
         </div></div>
         <div class="jornada-historico">
           <details id="detalhesSync" ontoggle="if(this.open) listarSincronizacao()"><summary id="tituloSync">Sincronização</summary>
@@ -2555,7 +2611,7 @@
     }
 
     setInterval(() => {
-      const a = new Date(); safeSetText('relogio', a.toLocaleTimeString('pt-BR')); safeSetText('data-atual', a.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }));
+      const a = new Date(); document.getElementById("horaJornada").textContent = a.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}); safeSetText('relogio', a.toLocaleTimeString('pt-BR')); safeSetText('data-atual', a.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }));
     }, 1000);
 
     setInterval(() => { if(navigator.onLine && usuarioAutenticado) carregarMuralAvisos(); }, 60000);
