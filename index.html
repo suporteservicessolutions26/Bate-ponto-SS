@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Portal Services & Solutions</title>
   
-  <link rel="manifest" href="manifest.json?v=48">
+  <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0a192f">
-  <link rel="apple-touch-icon" href="./LogoSS.png?v=48">
-  <link rel="icon" href="./LogoSS.png?v=48" type="image/png">
+  <link rel="apple-touch-icon" href="./icone-192.png">
+  <link rel="icon" href="./icone-192.png" type="image/png">
   
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js" integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0" crossorigin="anonymous" onerror="console.warn('Gráficos offline.')"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
@@ -131,17 +131,37 @@
       td:last-child { border-bottom: none; padding-bottom: 0; }
       td::before { content: attr(data-label); color: var(--text-muted); font-weight: 700; font-size: 0.75rem; text-transform: uppercase; text-align: left; }
     }
+      #reciboPonto { margin: 12px 0; padding: 12px 16px; border-inline-start: 4px solid #15803d; border-radius: 8px; background: #dcfce7; color: #14532d; font-weight: 600; }
+    #reciboPonto[data-estado="pendente"] { border-color: #b45309; color: #713f12; background: #fef3c7; }
+    #reciboPonto[data-estado="erro"] { border-color: #b91c1c; color: #7f1d1d; background: #fee2e2; }
+      #tab-jornada { max-width: 680px; margin-inline: auto; }
+    .jornada-painel,.jornada-historico { background: var(--card-bg, #18283a); color: var(--text, #fff); padding: clamp(16px, 5vw, 28px); border-radius: 16px; margin-bottom: 14px; }
+    .jornada-painel { background: #103a42; color: #fff; }
+    .jornada-topo { position: static; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; background: transparent; padding: 0; border: 0; box-shadow: none; }
+    .jornada-topo h2,.jornada-historico h3 { color: inherit; margin: 0; }
+    #jornadaData { color: #c1e2dc; font-size: .9rem; }
+    #jornadaEstado { margin: 20px 0 12px; line-height: 1.45; }
+    .jornada-principal,.jornada-secundaria { width: 100%; min-height: 48px; padding: 12px; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; }
+    .jornada-principal { background: #a6eedb; color: #103a42; border: 0; }
+    .jornada-principal:disabled { background: #cfddd9; cursor: default; }
+    .jornada-secundaria { margin-top: 8px; color: white; background: transparent; border: 1px solid #83aaa7; }
+    #jornadaSaida[hidden] { display: none; }
+    #jornadaLista { list-style: none; margin: 0; padding: 0; }
+    #jornadaLista li { display: grid; grid-template-columns: 4em 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px solid #80959b66; }
+    #jornadaLista time { font-variant-numeric: tabular-nums; font-weight: 700; }
+      .metricas-jornada { display: flex; flex-wrap: wrap; gap: 16px 28px; margin: 0; }
+    .metricas-jornada dd { margin: 4px 0 0; font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    #ajusteJornada summary { padding: 14px 0; cursor: pointer; font-weight: 700; }
+    #ajusteJornada label { display: block; margin: 10px 0; }
+    #pedidosJornada:empty,#avisoAjuste:empty { display:none; }
   </style>
 </head>
 <body>
 
   <script>
-    const VERSAO_ATUAL = '48';
-    if(localStorage.getItem('appVersion') !== VERSAO_ATUAL) {
-      if('caches' in window) caches.keys().then(n => { for (let k of n) caches.delete(k); }); 
-      if('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(r => { for(let a of r) a.unregister(); });
-      localStorage.setItem('appVersion', VERSAO_ATUAL);
-      setTimeout(() => location.reload(true), 500);
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js')
+        .catch(err => console.warn('Falha ao instalar o modo offline', err)));
     }
   </script>
 
@@ -336,7 +356,7 @@
 
     <!-- TELA LOGIN -->
     <div id="tela-login" class="box" style="margin-top: 40px; padding: 40px 20px;">
-      <div style="text-align: center; margin-bottom: 30px;"><img src="./LogoSS.png?v=48" alt="Logo SS" class="logo-img" onerror="this.style.display='none'"></div>
+      <div style="text-align: center; margin-bottom: 30px;"><img src="./icone-192.png" alt="Logo SS" class="logo-img" onerror="this.style.display='none'"></div>
       <h3 style="margin-bottom: 30px; text-align: center; font-weight:800; font-size:1.5rem; color:#38bdf8;">Acesso ao Portal</h3>
       <label>Usuário</label><input type="text" id="loginUser" placeholder="O seu utilizador" autocomplete="off" />
       <label>Senha</label><input type="password" id="loginSenha" placeholder="A sua palavra-passe" />
@@ -345,9 +365,11 @@
 
     <!-- TELA APP -->
     <div id="tela-app" style="display: none;">
+      <div id="reciboPonto" role="status" aria-live="polite" hidden></div>
       <div class="tabs">
-        <button class="tab-btn active" id="btnAbaAgenda" onclick="abrirAba('tab-itinerario', this); hapticFeedback()">📅 Agenda</button>
-        <button class="tab-btn" onclick="abrirAba('tab-form', this); hapticFeedback()">➕ Avulso</button>
+        <button class="tab-btn active" id="btnMinhaJornada" onclick="abrirAba('tab-jornada', this)">Minha jornada</button>
+        <button class="tab-btn" id="btnAbaAgenda" onclick="abrirAba('tab-itinerario', this); hapticFeedback()">📅 Agenda</button>
+        <button class="tab-btn" id="btnAbaAvulso" onclick="abrirAba('tab-form', this); hapticFeedback()">➕ Avulso</button>
         <button class="tab-btn" onclick="abrirAba('tab-radar', this); hapticFeedback()">📍 Mapa</button>
         <button class="tab-btn" onclick="abrirAba('tab-hist', this); hapticFeedback()">📊 Perfil</button>
         <button class="tab-btn" onclick="abrirAba('tab-wiki', this); hapticFeedback()">📚 Wiki</button> <!-- NOVO BOTÃO WIKI (BLOCO 2) -->
@@ -364,7 +386,29 @@
       </div>
 
       <!-- AGENDA -->
-      <div id="tab-itinerario" class="tab-content active">
+      <section id="tab-jornada" class="tab-content active" aria-labelledby="tituloJornada">
+        <div class="jornada-painel">
+          <header class="jornada-topo"><h2 id="tituloJornada">Minha jornada</h2><span id="jornadaData"></span></header>
+          <p id="jornadaEstado" role="status">Consultando as batidas…</p>
+          <button id="jornadaAcao" class="jornada-principal" disabled onclick="acionarJornada(this.dataset.tipo)">Aguarde</button>
+          <button id="jornadaSaida" class="jornada-secundaria" hidden onclick="acionarJornada('Saída')">Encerrar jornada</button>
+        </div>
+        <section id="resumoSaida" class="jornada-historico" hidden aria-live="polite">
+          <h3>Resumo da jornada</h3><p id="resumoHorario"></p>
+          <dl class="metricas-jornada"><div><dt>Trabalhadas</dt><dd id="resumoTotal"></dd></div><div><dt>Em pausa</dt><dd id="resumoPausa"></dd></div><div id="blocoExtra"><dt>Extras</dt><dd id="resumoExtra"></dd></div></dl>
+        </section>
+        <div class="jornada-historico"><h3>Batidas de hoje</h3><ol id="jornadaLista"></ol><p id="jornadaVazia"></p>
+          <details id="ajusteJornada"><summary>Esqueci uma batida</summary>
+            <form onsubmit="solicitarBatidaEsquecida(event)">
+              <label>Tipo de batida<select name="tipo" required><option>Entrada</option><option>Pausa</option><option>Retorno</option><option>Saída</option></select></label>
+              <label>Data e horário<input name="quando" type="datetime-local" required></label>
+              <label>Motivo<textarea name="motivo" required></textarea></label>
+              <button type="submit" class="jornada-principal">Solicitar ajuste</button>
+            </form>
+          </details><p id="avisoAjuste" role="status"></p><ul id="pedidosJornada" aria-label="Solicitações de ajuste"></ul>
+        </div>
+      </section>
+      <div id="tab-itinerario" class="tab-content">
         <div class="header-relogio">
           <div id="relogio">00:00:00</div>
           <div id="data-atual">Carregando data...</div>
@@ -377,7 +421,7 @@
              <button id="btnSaidaRapida" class="btn-acao" style="background:var(--danger); color:#fff; width:100%; max-width:300px;" onclick="baterPontoRapido('Saída')">⏹ Encerrar Expediente</button>
           </div>
         </div>
-        <div id="aviso-trabalho-interno" class="aviso-interno" onclick="abrirAba('tab-form', document.querySelectorAll('.tab-btn')[1])">
+        <div id="aviso-trabalho-interno" class="aviso-interno" onclick="abrirAba('tab-form', document.getElementById('btnAbaAvulso'))">
            ⏳ Expediente fechado. Inicie um compromisso na agenda ou <u>clique aqui se fará Trabalho Interno.</u>
         </div>
 
@@ -817,7 +861,7 @@
           method: 'POST',
           // text/plain evita o preflight CORS causado por application/json.
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action, ...(params || {}) }),
+          body: JSON.stringify({ ...(params || {}), action, token: localStorage.getItem('ponto_token') }),
           redirect: 'follow',
           cache: 'no-store'
         });
@@ -835,6 +879,13 @@
         throw new Error('O servidor retornou uma resposta inesperada. Verifique a implantação da API do Apps Script.');
       }
 
+      if (result && result.sessaoExpirada) {
+        localStorage.removeItem('ponto_token');
+        localStorage.removeItem('ponto_auth_nome');
+        alert(result.erro);
+        location.reload();
+        throw new Error(result.erro);
+      }
       if (!response.ok) {
         throw new Error(result && result.erro ? result.erro : 'Erro HTTP ' + response.status + ' ao consultar o servidor.');
       }
@@ -940,16 +991,16 @@
     let pendenteCliente = "", pendenteAcao = "", pendenteLinhaAgenda = null;
     let currentRating = 0, tempoInicioExpediente = null, filaOffline = JSON.parse(localStorage.getItem('ponto_filaSync') || '[]');
     let estoqueGlobal = [], materiaisUsados = [];
-    // Declarada vazia de propósito para silenciar todos os pop-ups
+    // 1. Função para exibir mensagens na tela que estava faltando
     function exibirMsg(mensagem, isErro = false) {
-    // Não faz nada
-}
+    alert(mensagem);
+   }
    // 2. Função para atualizar o contador offline
    function atualizarBadgeOffline() {
       const badge = document.getElementById('badgeOffline');
       const qtdDisplay = document.getElementById('qtdOffline');
       if (badge && qtdDisplay) {
-         let fila = JSON.parse(localStorage.getItem('ponto_filaSync') || '[]');
+         let fila = usuarioAutenticado ? pendenciasBatida(usuarioAutenticado) : [];
          if (!navigator.onLine || fila.length > 0) {
             qtdDisplay.innerText = fila.length;
             badge.style.display = 'block';
@@ -1688,7 +1739,7 @@
 
       let uNome = localStorage.getItem('ponto_auth_nome');
       let uPerfil = localStorage.getItem('ponto_auth_perfil');
-      if (uNome) {
+      if (uNome && localStorage.getItem('ponto_token')) {
          if (navigator.onLine) {
             const check = await callAPI('obterPerfilAtual', { nome: uNome });
             if (check && check.perfil) {
@@ -1707,10 +1758,11 @@
          try {
            const res = await callAPI('autenticarUsuario', { login: u, senha: s });
            if (res && res.erro) { alert(res.erro); return; }
-           if (!res || !res.sucesso || !res.nome) {
+           if (!res || !res.sucesso || !res.token || !res.nome) {
              alert('Não foi possível validar o acesso. Confira o utilizador e a senha.');
              return;
            }
+           localStorage.setItem('ponto_token', res.token);
            localStorage.setItem('ponto_auth_nome', res.nome);
            localStorage.setItem('ponto_auth_perfil', res.perfil || 'Normal');
            entrarNoSistema(res.nome, res.perfil || 'Normal');
@@ -1737,8 +1789,205 @@
       }
     }
 
+    function prefixoBatidas(nome) { return 'ponto.batida.' + encodeURIComponent(nome) + ':'; }
+
+    function pendenciasBatida(nome) {
+      const prefixo = prefixoBatidas(nome);
+      return Object.keys(localStorage).filter(k => k.startsWith(prefixo))
+        .map(k => JSON.parse(localStorage.getItem(k))).filter(Boolean)
+        .sort((a, b) => a.instante.localeCompare(b.instante));
+    }
+
+    let jornadaEmCache = false, jornada = null, carregamentoJornada = 0, registrandoJornada = false;
+    async function solicitarBatidaEsquecida(event) {
+      event.preventDefault();
+      const form = event.currentTarget, botao = form.querySelector('button');
+      const aviso = document.getElementById('avisoAjuste');
+      if (botao.disabled) return;
+      const dados = { tipo: form.elements.tipo.value, dataHoraCorreta: form.elements.quando.value, motivo: form.elements.motivo.value.trim() };
+      if (!dados.motivo) { aviso.textContent = 'Informe o motivo do ajuste.'; return; }
+      if (!navigator.onLine) { aviso.textContent = 'Conecte-se para enviar o pedido de ajuste.'; return; }
+      botao.disabled = true;
+      try {
+        const res = await callAPI('solicitarCorrecao', dados);
+        if (!res || !res.sucesso) throw new Error(res && res.erro || 'Não foi possível enviar o pedido.');
+        aviso.textContent = 'Pedido enviado · Aguardando aprovação';
+        form.reset(); document.getElementById('ajusteJornada').open = false;
+        await carregarJornada();
+      } catch (err) { aviso.textContent = err.message; }
+      finally { botao.disabled = false; }
+    }
+
+    function desenharJornada() {
+      const el = id => document.getElementById(id);
+      const acao = el('jornadaAcao'), saida = el('jornadaSaida');
+      acao.disabled = true; saida.hidden = true;
+      const lista = el('jornadaLista');
+      lista.replaceChildren();
+      const fila = pendenciasBatida(usuarioAutenticado);
+      const pendente = fila[fila.length - 1];
+      el('resumoSaida').hidden = true;
+      if (!jornada) {
+        el('jornadaEstado').textContent = pendente ? 'Aguardando confirmação da batida.' : 'Conecte-se para consultar a jornada.';
+        acao.textContent = 'Atualizar jornada'; acao.dataset.tipo = ''; acao.disabled = !navigator.onLine;
+        el('jornadaVazia').textContent = 'Histórico indisponível.';
+        return;
+      }
+      const hoje = new Intl.DateTimeFormat('pt-BR', { timeZone: jornada.fuso, day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date());
+      el('jornadaData').textContent = hoje + (jornadaEmCache ? ' · Última consulta salva' : '');
+      function adicionar(hora, tipo) {
+        const item = document.createElement('li'), tempo = document.createElement('time');
+        tempo.textContent = hora; item.append(tempo, document.createTextNode(tipo)); lista.append(item);
+      }
+      if (jornada.dia === hoje) jornada.batidas.forEach(b => adicionar(b.dataHora.split(' ')[1].slice(0, 5), b.tipo));
+      for (const batida of fila) {
+        const instante = new Date(batida.instante);
+        if (instante.toLocaleDateString('pt-BR', { timeZone: jornada.fuso }) === hoje)
+          adicionar(instante.toLocaleTimeString('pt-BR', { timeZone: jornada.fuso, hour: '2-digit', minute: '2-digit' }), batida.tipoRegistro + ' · Pendente');
+      }
+      const pedidos = el('pedidosJornada');
+      pedidos.replaceChildren();
+      for (const ajuste of jornada.ajustes || []) {
+        const item = document.createElement('li');
+        item.textContent = ajuste.tipo + ' · ' + ajuste.dataHora.slice(0, 16) + ' · ' + (ajuste.status === 'Pendente' ? 'Aguardando aprovação' : ajuste.status);
+        pedidos.append(item);
+      }
+      if (!pendente && jornada.ultima && jornada.ultima.tipo === 'Saída' && jornada.resumo && jornada.resumo.pausa != null) {
+        el('resumoSaida').hidden = false;
+        el('resumoHorario').textContent = 'Saída em ' + jornada.ultima.dataHora.slice(0, 16);
+        el('resumoTotal').textContent = jornada.resumo.total;
+        el('resumoPausa').textContent = jornada.resumo.pausa;
+        el('resumoExtra').textContent = jornada.resumo.extra;
+        el('blocoExtra').hidden = jornada.resumo.extra === '00:00';
+      }
+      for (const recusa of JSON.parse(localStorage.getItem('ponto.recusas.' + usuarioAutenticado) || '[]')) {
+        const data = new Date(recusa.instante);
+        if (data.toLocaleDateString('pt-BR', { timeZone: jornada.fuso }) === hoje)
+          adicionar(data.toLocaleTimeString('pt-BR', { timeZone: jornada.fuso, hour: '2-digit', minute: '2-digit' }), recusa.tipo + ' recusada · ' + recusa.motivo);
+      }
+      el('jornadaVazia').textContent = lista.childElementCount ? '' : 'Nenhuma batida registrada hoje.';
+      const ultima = jornada.ultima, tipo = pendente ? pendente.tipoRegistro : ultima && ultima.tipo;
+      const trabalhando = tipo === 'Entrada' || tipo === 'Retorno';
+      const proxima = trabalhando ? 'Pausa' : tipo === 'Pausa' ? 'Retorno' : 'Entrada';
+      const horario = ultima ? ultima.dataHora.slice(11, 16) + (ultima.dataHora.slice(0, 10) === hoje ? '' : ' de ' + ultima.dataHora.slice(0, 5)) : '';
+      el('jornadaEstado').textContent = pendente ? pendente.tipoRegistro + ' salva no aparelho · ' + fila.length + ' por confirmar' + (tipo === 'Saída' ? ' · Resumo disponível após sincronizar.' : '') : tipo === 'Pausa' ? 'Em pausa desde ' + horario : trabalhando ? 'Em expediente desde ' + horario : tipo === 'Saída' ? 'Jornada encerrada às ' + horario : 'Jornada ainda não iniciada';
+      acao.dataset.tipo = proxima;
+      acao.textContent = { Entrada: 'Registrar entrada', Pausa: 'Iniciar pausa', Retorno: 'Registrar retorno do almoço' }[proxima];
+      acao.disabled = registrandoJornada;
+      saida.hidden = !trabalhando; saida.disabled = registrandoJornada;
+    }
+
+    async function carregarJornada() {
+      const nome = usuarioAutenticado, pedido = ++carregamentoJornada;
+      if (!nome) return;
+      const chave = 'ponto.jornada.' + nome;
+      try {
+        const dados = await callAPI('getMinhaJornada');
+        if (pedido !== carregamentoJornada || nome !== usuarioAutenticado) return;
+        if (!dados || !Array.isArray(dados.batidas)) throw new Error('Jornada indisponível');
+        jornadaEmCache = false;
+        jornada = dados;
+        localStorage.setItem(chave, JSON.stringify(dados));
+      } catch (err) {
+        if (pedido !== carregamentoJornada || nome !== usuarioAutenticado) return;
+        jornadaEmCache = true;
+        jornada = JSON.parse(localStorage.getItem(chave) || 'null');
+      }
+      desenharJornada();
+    }
+
+    async function acionarJornada(tipo) {
+      if (!tipo) return carregarJornada();
+      if (registrandoJornada) return;
+      registrandoJornada = true; desenharJornada();
+      try { await baterPontoManual(tipo, true); }
+      finally { await carregarJornada(); registrandoJornada = false; desenharJornada(); }
+    }
+
+    window.addEventListener('online', carregarJornada);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && document.getElementById('tab-jornada').classList.contains('active')) carregarJornada();
+    });
+    setInterval(() => {
+      if (jornada && navigator.onLine && !document.hidden && document.getElementById('tab-jornada').classList.contains('active') &&
+          (new Date().toLocaleDateString('pt-BR', { timeZone: jornada.fuso }) !== jornada.dia || (jornada.ajustes || []).some(a => a.status === 'Pendente'))) carregarJornada();
+    }, 60000);
+
+    function mostrarRecibo(estado, mensagem) {
+      const caixa = document.getElementById('reciboPonto');
+      caixa.hidden = false;
+      caixa.dataset.estado = estado;
+      caixa.textContent = mensagem;
+      if (estado === 'pendente') desenharJornada(); else if (!sincronizacaoBatidas) carregarJornada();
+    }
+
+    let sincronizacaoBatidas = null;
+    function sincronizarBatidas() {
+      if (sincronizacaoBatidas) return sincronizacaoBatidas;
+      sincronizacaoBatidas = enviarBatidas().finally(() => { sincronizacaoBatidas = null; });
+      return sincronizacaoBatidas;
+    }
+
+    async function enviarBatidas() {
+      const nome = usuarioAutenticado;
+      if (!nome) return;
+      const resultados = new Map();
+      try {
+        for (const dados of pendenciasBatida(nome)) {
+          if (usuarioAutenticado !== nome) break;
+          const hora = new Date(dados.instante).toLocaleTimeString('pt-BR');
+          mostrarRecibo('pendente', dados.tipoRegistro + ' às ' + hora + (navigator.onLine ? ' · Aguardando confirmação' : ' · Salva neste aparelho. Aguardando conexão'));
+          if (!navigator.onLine) break;
+          let res;
+          try { res = await callAPI('registrarPonto', dados); } catch (err) { break; }
+          if (!res || res.sessaoExpirada || res.tentarNovamente || (!res.erro && !res.sucesso)) break;
+          const estado = res.erro ? 'erro' : 'confirmada';
+          const mensagem = res.erro ? dados.tipoRegistro + ' recusada · ' + res.erro : dados.tipoRegistro + ' confirmada · ' + res.dataHora;
+          resultados.set(dados.batidaId, res);
+          if (res.erro) {
+            const chave = 'ponto.recusas.' + nome;
+            const recusas = JSON.parse(localStorage.getItem(chave) || '[]');
+            recusas.push({ instante: dados.instante, tipo: dados.tipoRegistro, motivo: res.erro });
+            localStorage.setItem(chave, JSON.stringify(recusas));
+          }
+          localStorage.setItem('ponto.recibo.' + nome, JSON.stringify({ estado, mensagem }));
+          localStorage.removeItem(prefixoBatidas(nome) + dados.batidaId);
+          mostrarRecibo(estado, mensagem);
+        }
+      } finally {
+        if (resultados.size && usuarioAutenticado === nome) {
+          carregarHistoricoEAtualizarBotoes(nome);
+          await carregarJornada();
+        }
+      }
+      return resultados;
+    }
+
+    async function enviarPonto(dados) {
+      const nome = usuarioAutenticado;
+      if (!nome) throw new Error('Entre novamente para registrar a batida.');
+      const fila = pendenciasBatida(nome);
+      const anterior = fila[fila.length - 1];
+      if (anterior) {
+        const permitidas = { Entrada: ['Pausa', 'Saída'], Pausa: ['Retorno'], Retorno: ['Pausa', 'Saída'], 'Saída': ['Entrada'] };
+        if (!permitidas[anterior.tipoRegistro].includes(dados.tipoRegistro)) return { erro: 'Batida fora de sequência. Confira Minha jornada.' };
+      }
+      dados.batidaId = crypto.randomUUID();
+      dados.instante = new Date(Math.max(Date.now(), anterior ? Date.parse(anterior.instante) + 1 : 0)).toISOString();
+      localStorage.setItem(prefixoBatidas(nome) + dados.batidaId, JSON.stringify(dados));
+      const resultados = await sincronizarBatidas();
+      if (localStorage.getItem(prefixoBatidas(nome) + dados.batidaId)) return { pendente: true };
+      return resultados && resultados.get(dados.batidaId) || { pendente: true };
+    }
+
+    window.addEventListener('online', sincronizarBatidas);
+    setInterval(sincronizarBatidas, 30000);
+
     function entrarNoSistema(nome, perfil) {
-      usuarioAutenticado = nome; perfilAutenticado = perfil || 'Normal'; 
+      usuarioAutenticado = nome; perfilAutenticado = perfil || 'Normal';
+      const recibo = JSON.parse(localStorage.getItem('ponto.recibo.' + nome) || 'null');
+      if (recibo) mostrarRecibo(recibo.estado, recibo.mensagem);
+      sincronizarBatidas(); 
       safeSetText('nomeExibicao', nome);
       safeSetText('tagPerfilExibicao', `[Perfil: ${perfilAutenticado}]`);
       safeSetDisplay('tela-login', 'none'); safeSetDisplay('tela-app', 'block'); safeSetDisplay('btnSair', 'block');
@@ -1749,13 +1998,14 @@
           carregarAusenciasEquipe(); carregarAprovacoes(); carregarListaAvisosAdmin(); carregarUsuariosAdmin();
       }
       if(navigator.onLine) { carregarEstoque(); carregarMeusEquipamentos(); carregarMeusAjustes(nome); carregarMuralAvisos(); }
-      abrirAba('tab-itinerario', document.getElementById('btnAbaAgenda')); 
+      abrirAba('tab-jornada', document.getElementById('btnMinhaJornada')); 
       carregarHistoricoEAtualizarBotoes(nome); carregarItinerario(true); 
     }
 
-    function logout() { localStorage.clear(); sessionStorage.clear(); location.reload(); }
+    async function logout() { try { await callAPI('encerrarSessao'); } catch (err) { console.warn(err); } ['ponto_token', 'ponto_auth_nome', 'ponto_auth_perfil'].forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); location.reload(); }
 
     function abrirAba(id, btn) {
+      if (id === 'tab-jornada') carregarJornada();
       const abasExclusivasAdmin = ['tab-admin-ponto', 'tab-aprovacoes', 'tab-avisos', 'tab-usuarios', 'tab-estoque', 'tab-rotas'];
       if (abasExclusivasAdmin.includes(id) && !isAdmin()) {
          return alert("🔒 Acesso restrito ao Administrador.");
@@ -1821,12 +2071,13 @@
             if(badge) { badge.innerHTML = '🟡 Em Pausa'; badge.style.background = '#78350f'; badge.style.color = '#fcd34d'; }
             if(bRetorno) bRetorno.style.display = 'block'; 
         } else if (statusGlobalPonto === 'Retorno') { 
+            if(bPausa) bPausa.style.display = 'block';
             if(badge) { badge.innerHTML = '🟢 Em Expediente (Retorno)'; badge.style.background = '#064e3b'; badge.style.color = '#6ee7b7'; }
             if(bSaida) bSaida.style.display = 'block'; 
         }
       }
       const mbE = document.getElementById('btnEntradaMan'), mbP = document.getElementById('btnPausaMan'), mbR = document.getElementById('btnRetornoMan'), mbS = document.getElementById('btnSaidaMan');
-      if(mbE) { mbE.disabled = (statusGlobalPonto !== 'Saída'); if(mbP) mbP.disabled = (statusGlobalPonto !== 'Entrada'); if(mbR) mbR.disabled = (statusGlobalPonto !== 'Pausa'); if(mbS) mbS.disabled = (statusGlobalPonto !== 'Entrada' && statusGlobalPonto !== 'Retorno'); }
+      if(mbE) { mbE.disabled = (statusGlobalPonto !== 'Saída'); if(mbP) mbP.disabled = (!['Entrada', 'Retorno'].includes(statusGlobalPonto)); if(mbR) mbR.disabled = (statusGlobalPonto !== 'Pausa'); if(mbS) mbS.disabled = (statusGlobalPonto !== 'Entrada' && statusGlobalPonto !== 'Retorno'); }
     }
 
     function baterPontoRapido(tipo) { hapticFeedback(); baterPontoManual(tipo, true); }
@@ -1838,12 +2089,12 @@
       }
       let obs = isRapido ? "" : (document.getElementById("obsManual") ? document.getElementById("obsManual").value : "");
       if (tipo === 'Entrada' && !obs) obs = "Início Manual na Base";
-      executarComLoader("A registar " + tipo + "...", async () => {
+      return executarComLoader("A registar " + tipo + "...", async () => {
          let loc = await obterLocalizacao(), batInfo = await obterInfoBateria();
-         const res = await callAPI('registrarPonto', { tipoRegistro: tipo, observacao: obs + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
+         const res = await enviarPonto({ tipoRegistro: tipo, observacao: obs + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
          if(document.getElementById("obsManual")) document.getElementById("obsManual").value = "";
          if(res.erro) alert(res.erro); 
-         else { exibirMsg("Ponto registado!", false); carregarHistoricoEAtualizarBotoes(usuarioAutenticado); if (tipo === 'Saída') { sessionStorage.removeItem('cacheAgenda_' + usuarioAutenticado); carregarItinerario(false); } }
+         else if (!res.pendente) { exibirMsg("Batida confirmada.", false); carregarHistoricoEAtualizarBotoes(usuarioAutenticado); if (tipo === 'Saída') { sessionStorage.removeItem('cacheAgenda_' + usuarioAutenticado); carregarItinerario(false); } }
       });
     }
 
@@ -2031,8 +2282,8 @@
          let loc = await obterLocalizacao(), batInfo = await obterInfoBateria();
          let logAcao = ehBase ? (acao === 'Cheguei' ? "Interno Base (Início)" : "Interno Base (Fim)") : acao;
          await callAPI('registrarCheckin', { cliente: cli, acao: logAcao, observacao: "Visita Avulsa" + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
-         if (acao === 'Cheguei' && statusGlobalPonto === 'Saída') await callAPI('registrarPonto', { tipoRegistro: 'Entrada', observacao: "Início (Avulso): " + cli + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
-         if (acao.includes('Fim de Expediente')) await callAPI('registrarPonto', { tipoRegistro: 'Saída', observacao: "Fim Avulso: " + cli + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
+         if (acao === 'Cheguei' && statusGlobalPonto === 'Saída') await enviarPonto({ tipoRegistro: 'Entrada', observacao: "Início (Avulso): " + cli + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
+         if (acao.includes('Fim de Expediente')) await enviarPonto({ tipoRegistro: 'Saída', observacao: "Fim Avulso: " + cli + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
          elCli.value = ""; carregarHistoricoEAtualizarBotoes(usuarioAutenticado); exibirMsg("Registado!", false);
       });
     }
@@ -2049,9 +2300,9 @@
       if (linhaAgenda && (tipo.includes('Saí') || tipo === 'Cliente Ausente')) localStorage.removeItem('sla_start_' + linhaAgenda);
 
       await callAPI('registrarCheckin', { cliente: cliente, acao: logAcao, observacao: "Via Agenda " + linksExtra + slaDuracao + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
-      if (tipo === 'Cheguei' && statusGlobalPonto === 'Saída') await callAPI('registrarPonto', { tipoRegistro: 'Entrada', observacao: "Início: " + cliente + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
+      if (tipo === 'Cheguei' && statusGlobalPonto === 'Saída') await enviarPonto({ tipoRegistro: 'Entrada', observacao: "Início: " + cliente + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
       if (linhaAgenda && tipo === 'Cheguei') await callAPI('atualizarStatusItinerario', { linha: linhaAgenda, status: 'Em Andamento' });
-      if (tipo.includes('Fim de Expediente')) await callAPI('registrarPonto', { tipoRegistro: 'Saída', observacao: "Fim: " + cliente + " " + linksExtra + slaDuracao + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
+      if (tipo.includes('Fim de Expediente')) await enviarPonto({ tipoRegistro: 'Saída', observacao: "Fim: " + cliente + " " + linksExtra + slaDuracao + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
       if ((tipo.includes('Saí') || tipo === 'Cliente Ausente') && linhaAgenda) await callAPI('atualizarStatusItinerario', { linha: linhaAgenda, status: (tipo === 'Cliente Ausente' ? 'Perdida' : 'Concluído') });
       
       sessionStorage.removeItem('cacheAgenda_' + usuarioAutenticado); carregarItinerario(false); carregarHistoricoEAtualizarBotoes(usuarioAutenticado); exibirMsg("Concluído!", false);
@@ -2192,7 +2443,7 @@
                await processarVisita(pendenteCliente, pendenteAcao, pendenteLinhaAgenda, loc, linksExtra); 
            } else { 
                await callAPI('registrarCheckin', { cliente: pendenteCliente, acao: pendenteAcao, observacao: "Visita Avulsa" + linksExtra, nomeColaborador: usuarioAutenticado, localizacao: loc }); 
-               if (pendenteAcao.includes('Fim de Expediente')) await callAPI('registrarPonto', { tipoRegistro: 'Saída', observacao: "Fim Avulso: " + pendenteCliente + " " + linksExtra, nomeColaborador: usuarioAutenticado, localizacao: loc }); 
+               if (pendenteAcao.includes('Fim de Expediente')) await enviarPonto({ tipoRegistro: 'Saída', observacao: "Fim Avulso: " + pendenteCliente + " " + linksExtra, nomeColaborador: usuarioAutenticado, localizacao: loc }); 
                let elCli = document.getElementById('chkCliente'); if(elCli) elCli.value = ""; 
                carregarHistoricoEAtualizarBotoes(usuarioAutenticado); 
            }
@@ -2414,7 +2665,7 @@
       if (acao === 'Recusado') { motivoRecusa = prompt("Informe o motivo da recusa para o colaborador visualizar:"); if (motivoRecusa === null) return; }
       executarComLoader("A processar julgamento...", async () => { 
           const res = await callAPI('julgarSolicitacao', { linha: linha, acao: acao, nome: nome, tipo: tipo, dataCorreta: dataCorreta, motivo: motivo, motivoRecusa: motivoRecusa }); 
-          if(res.erro) alert(res.erro); else { exibirMsg("Registado!", false); carregarAprovacoes(); if (isAdmin()) carregarAusenciasEquipe(); } 
+          if(res.erro) alert(res.erro); else { exibirMsg(res.mensagem || "Decisão registrada.", false); carregarAprovacoes(); if (isAdmin()) carregarAusenciasEquipe(); } 
       });
     }
 

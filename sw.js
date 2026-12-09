@@ -1,28 +1,50 @@
-const CACHE_NAME = 'portal-ss-v15';
+const CACHE_NAME = 'portal-ss-v53';
 const urlsToCache = [
   './index.html',
   './manifest.json',
-  './LogoSS.png'
+  './icone-192.png',
+  './icone-512.png'
 ];
 
 self.addEventListener('install', event => {
-  self.skipWaiting(); // Obriga o telemóvel a largar a cache antiga instantaneamente
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache)));
+  self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache))
+  );
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(cacheNames => {
-      return Promise.all(
+    caches.keys()
+      .then(cacheNames => Promise.all(
         cacheNames.map(cacheName => {
-          if (cacheName !== CACHE_NAME) return caches.delete(cacheName);
+          if (cacheName.startsWith('portal-ss-') && cacheName !== CACHE_NAME) return caches.delete(cacheName);
         })
-      );
-    }).then(() => self.clients.claim())
+      ))
+      .then(() => self.clients.claim())
   );
 });
 
-// Estratégia Network First: Puxa sempre da web primeiro, se não houver net, usa a memória.
 self.addEventListener('fetch', event => {
-  event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
+  // Ignora POST (chamadas da API Apps Script) e extensões do navegador
+  if (event.request.method !== 'GET' || !event.request.url.startsWith('http')) {
+    return;
+  }
+
+  event.respondWith(
+    fetch(event.request)
+      .then(response => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+        }
+        return response;
+      })
+      .catch(() => {
+        if (event.request.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
+        return caches.match(event.request, { ignoreSearch: true });
+      })
+  );
 });
