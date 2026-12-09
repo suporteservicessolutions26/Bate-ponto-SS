@@ -235,6 +235,49 @@
     @media(min-width:760px) { #painelHoje:not([hidden]) {display:grid;grid-template-columns:1.12fr 1fr;column-gap:16px;align-items:start;} .historico-hoje {grid-column:2;grid-row:1;} #resumoSaida {grid-column:1 / -1;grid-row:2;} }
     @media(max-width:520px) {body{padding-inline:12px;} .container{padding-top:6px;} .container > header{padding-bottom:10px;} .tabs .tab-btn{flex:0 0 auto;} #jornadaData{width:100%;} .jornada-painel{padding:22px;} #horaJornada{margin-top:18px;} .jornada-historico{padding:16px;} }
     @media(prefers-reduced-motion:reduce) {*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;} }
+      /* Áreas operacionais do portal */
+    .titulo-area { font-size:clamp(1.6rem,3.2vw,2.25rem); font-weight:680; letter-spacing:-.045em; color:var(--text); margin:10px 0 18px; }
+    #tela-app > .tabs:first-of-type .tab-btn { flex:1 0 auto; }
+    :is(#tab-itinerario,#tab-form,#tab-hist,#tab-radar,#tab-wiki) .box { border-color:var(--border)!important; border-radius:18px; min-width:0; }
+    :is(#tab-form,#tab-hist,#tab-itinerario) h3 { color:var(--text)!important; letter-spacing:-.02em; }
+    .fila-visitas { padding:clamp(16px,3vw,26px); background:var(--card-bg); border:1px solid var(--border); border-radius:18px; min-width:0; }
+    #tab-itinerario .header-relogio { padding:20px; margin-bottom:12px; background:linear-gradient(110deg,#133b3c,#235648); color:#fff; border-color:#497867; }
+    #tab-itinerario #relogio { font-size:2.4rem; color:#c4f6d7; }
+    #tab-itinerario #data-atual { color:#d7e8e2; }
+    #listaItinerario .card-itinerario { background:var(--bg); border-radius:12px; margin:10px 0; padding:16px; text-align:left; }
+    .form-secundario > summary,.wiki-card > summary { cursor:pointer; font-weight:650; color:var(--text); padding:8px 0; min-height:44px; align-content:center; }
+    .form-secundario > summary::marker,.wiki-card > summary::marker {color:var(--marca);}
+    .form-secundario[open] > summary { margin-bottom:12px; border-bottom:1px solid var(--border); }
+    #tab-form .box:has(.form-secundario) { padding:8px 16px; }
+    .visita-avulsa { border-top:3px solid var(--marca)!important; }
+    #tab-form .btn-acao,#tab-itinerario .btn-acao { min-height:44px; }
+    #tab-form .form-row > *,#tab-itinerario .form-row > * {min-width:0;}
+    #tab-hist .metrics,#radMetricsBox { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+    :is(#tab-hist,#tab-radar) .card-metric { padding:12px 8px; border:1px solid var(--border); background:var(--superficie); border-radius:12px; min-width:0; }
+    :is(#tab-hist,#tab-radar) .card-metric .label {font-size:.75rem;line-height:1.25;color:var(--text-muted);}
+    :is(#tab-hist,#tab-radar) .card-metric .val {font-variant-numeric:tabular-nums; color:var(--text)!important;font-size:1.45rem!important;}
+    #boxMapaWrapper > div:first-child {flex-wrap:wrap;gap:10px;}
+    #boxMapaWrapper .titulo-area {margin:0;}
+    #mapaEquipa { height:clamp(260px,43vh,470px); }
+    .titulo-lista {margin:12px 0;font-size:1.05rem;}
+    #tab-wiki .box {max-width:780px;margin-inline:auto;}
+    #buscaWiki {background:var(--bg);border-radius:12px;}
+    #wikiResultado {color:var(--text-muted);font-size:.85rem;margin:2px 0 12px;}
+    .wiki-card {padding:4px 16px;margin:8px 0;border:1px solid var(--border);border-radius:12px;background:var(--bg);}
+    .wiki-card[open] {border-color:var(--marca);}
+    .wiki-card p {padding:4px 0 14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;}
+    @media(min-width:800px){
+      #tab-itinerario.active {display:grid;grid-template-columns:minmax(240px,.75fr) minmax(0,1.55fr);grid-template-rows:auto auto auto 1fr;gap:12px 18px;align-items:start;}
+      #tab-itinerario .titulo-area {grid-column:1/-1;margin-bottom:4px;}
+      #tab-itinerario .fila-visitas {grid-column:2;grid-row:2/span 3;}
+      #tab-itinerario .header-relogio,#aviso-trabalho-interno,#areaAtribuirItinerario {grid-column:1;margin:0;}
+      #tab-form.active,#tab-hist.active {display:grid;grid-template-columns:1.1fr 1fr;gap:12px 18px;align-items:start;}
+      :is(#tab-form,#tab-hist) > .titulo-area {grid-column:1/-1;margin-bottom:4px;}
+      #tab-form .visita-avulsa,#tab-hist .perfil-resumo {grid-row:2/span 3;grid-column:1;}
+      #tab-form > .box,#tab-hist > .box {margin:0;}
+      #tab-hist > .box:last-child {grid-column:1/-1;}
+    }
+    @media(max-width:520px){#tab-itinerario .form-row {flex-wrap:wrap;} #areaAtribuirItinerario .form-row > div {flex-basis:120px!important;} .titulo-area {margin-top:12px;}}
   </style>
 </head>
 <body>
@@ -450,11 +493,11 @@
       <div id="reciboPonto" role="status" aria-live="polite" hidden></div>
       <div class="tabs">
         <button class="tab-btn active" id="btnMinhaJornada" onclick="abrirAba('tab-jornada', this)">Minha jornada</button>
-        <button class="tab-btn" id="btnAbaAgenda" onclick="abrirAba('tab-itinerario', this); hapticFeedback()">📅 Agenda</button>
-        <button class="tab-btn" id="btnAbaAvulso" onclick="abrirAba('tab-form', this); hapticFeedback()">➕ Avulso</button>
-        <button class="tab-btn" onclick="abrirAba('tab-radar', this); hapticFeedback()">📍 Mapa</button>
-        <button class="tab-btn" onclick="abrirAba('tab-hist', this); hapticFeedback()">📊 Perfil</button>
-        <button class="tab-btn" onclick="abrirAba('tab-wiki', this); hapticFeedback()">📚 Wiki</button> <!-- NOVO BOTÃO WIKI (BLOCO 2) -->
+        <button class="tab-btn" id="btnAbaAgenda" onclick="abrirAba('tab-itinerario', this); hapticFeedback()">Agenda</button>
+        <button class="tab-btn" id="btnAbaAvulso" onclick="abrirAba('tab-form', this); hapticFeedback()">Avulso</button>
+        <button class="tab-btn" onclick="abrirAba('tab-radar', this); hapticFeedback()">Mapa</button>
+        <button class="tab-btn" onclick="abrirAba('tab-hist', this); hapticFeedback()">Perfil</button>
+        <button class="tab-btn" onclick="abrirAba('tab-wiki', this); hapticFeedback()">Wiki</button> <!-- NOVO BOTÃO WIKI (BLOCO 2) -->
       </div>
       
       <!-- BARRA RESTRITA (RENDERIZADA DINAMICAMENTE SEGUNDO O PERFIL) -->
@@ -539,7 +582,7 @@
         </details>
       </section>
       <div id="tab-itinerario" class="tab-content">
-        <div class="header-relogio">
+        <h2 class="titulo-area">Agenda de visitas</h2><div class="header-relogio">
           <div id="relogio">00:00:00</div>
           <div id="data-atual">Carregando data...</div>
           <div id="status-badge" class="status-badge">Buscando status...</div><br>
@@ -551,14 +594,11 @@
              <button id="btnSaidaRapida" class="btn-acao" style="background:var(--danger); color:#fff; width:100%; max-width:300px;" onclick="baterPontoRapido('Saída')">⏹ Encerrar Expediente</button>
           </div>
         </div>
-        <div id="aviso-trabalho-interno" class="aviso-interno" onclick="abrirAba('tab-form', document.getElementById('btnAbaAvulso'))">
+        <div id="aviso-trabalho-interno" class="aviso-interno" onclick="abrirAba('tab-form', document.getElementById('btnAbaAvulso')); document.getElementById('formPontoInterno').open=true; document.getElementById('formPontoInterno').scrollIntoView({block:'center'})">
            ⏳ Expediente fechado. Inicie um compromisso na agenda ou <u>clique aqui se fará Trabalho Interno.</u>
         </div>
 
-        <div class="box" id="areaAtribuirItinerario" style="display:none; border-color: var(--warning);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-             <h3 style="margin: 0; font-size: 1.1rem; color: var(--warning);">Atribuir Visita (Admin)</h3>
-          </div>
+        <div class="box" id="areaAtribuirItinerario" style="display:none; border-color: var(--warning);"><details class="form-secundario"><summary>Agendar visita para a equipe</summary>
           <div class="form-row" style="margin-bottom:12px; display:flex; gap:12px;">
              <div style="flex:1; background:var(--bg); padding:14px; border-radius:10px; border:1px solid var(--border);">
                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin:0;"><input type="checkbox" id="itiRecorrente" onchange="toggleRecorrencia()"> Recorrente</label>
@@ -586,23 +626,23 @@
           <label>Cliente ou Local</label><div class="input-wrapper"><input type="text" id="itiCliente" placeholder="Ex: Nome do Cliente" autocomplete="off" /></div>
           <label>Endereço</label><input type="text" id="itiEndereco" placeholder="Rua, Número..." />
           <label>Horário</label><input type="time" id="itiHorario" />
-          <button class="btn" style="background: var(--warning); color: #000; margin-top: 10px;" onclick="salvarNovoItinerario()">Agendar Visita</button>
+          <button class="btn" style="background: var(--warning); color: #000; margin-top: 10px;" onclick="salvarNovoItinerario()">Agendar visita</button></details>
         </div>
 
-        <div style="margin-top:20px;">
+        <section class="fila-visitas">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px;">
-             <h3 style="margin: 0; font-size: 1.2rem; color: #fcd34d;">Fila de Visitas</h3>
+             <h3 style="margin: 0; font-size: 1.2rem; color: #fcd34d;">Visitas agendadas</h3>
              <button class="btn-logout" style="background:var(--card-bg); font-weight:700;" onclick="carregarItinerario(true); hapticFeedback()">🔄 Atualizar</button>
           </div>
-          <input type="text" id="filtroBuscaAgenda" placeholder="🔍 Filtrar visita..." oninput="filtrarCardsAgenda()" style="margin-bottom:14px; padding:11px 14px; font-size:0.9rem;" />
+          <input type="text" id="filtroBuscaAgenda" aria-label="Filtrar visitas" placeholder="Filtrar por cliente ou endereço" oninput="filtrarCardsAgenda()" style="margin-bottom:14px; padding:11px 14px; font-size:0.9rem;" />
           <div id="listaItinerario" style="text-align: center; color: var(--text-muted);">A carregar agenda...</div>
-        </div>
+        </section>
       </div>
 
       <!-- AVULSOS / PONTO MANUAL -->
       <div id="tab-form" class="tab-content">
-        <div class="box">
-          <h3 style="margin: 0 0 16px; font-size: 1.1rem; color: #38bdf8;">Visita Avulsa (Emergência)</h3>
+        <h2 class="titulo-area">Atendimento avulso</h2><div class="box visita-avulsa">
+          <h3 style="margin: 0 0 16px; font-size: 1.1rem; color: #38bdf8;">Registrar visita</h3>
           <label>Nome do Cliente / Local</label>
           <div class="input-wrapper"><input type="text" id="chkCliente" placeholder="Pesquisar cliente..." autocomplete="off" /></div>
           <div style="display:flex; gap:8px; margin-bottom:12px;">
@@ -610,17 +650,16 @@
              <button type="button" class="btn-logout" style="flex:1; color:var(--warning); border-color:var(--border); padding:8px;" onclick="abrirFichaTecnicaCliente(document.getElementById('chkCliente').value.trim())">🔑 Ficha</button>
           </div>
           <div class="grid-botoes" style="grid-template-columns: 1fr;">
-            <button class="btn btn-acao" style="background:var(--primary);" onclick="checkinAvulso('Cheguei')">📍 Cheguei (Avulso)</button>
+            <button class="btn btn-acao" style="background:var(--primary);" onclick="checkinAvulso('Cheguei')">Registrar chegada</button>
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-               <button class="btn btn-acao" style="background:var(--warning); color:#000;" onclick="prepararModalAvulso('Saí -> Base')">🏢 P/ Base</button>
-               <button class="btn btn-acao" style="background:var(--danger);" onclick="prepararModalAvulso('Saí -> Próx Cliente')">🚶 P/ Próximo</button>
+               <button class="btn btn-acao" style="background:var(--warning); color:#000;" onclick="prepararModalAvulso('Saí -> Base')">Voltar à base</button>
+               <button class="btn btn-acao" style="background:var(--danger);" onclick="prepararModalAvulso('Saí -> Próx Cliente')">Ir ao próximo cliente</button>
             </div>
-            <button class="btn btn-acao" style="background:#475569;" onclick="prepararModalAvulso('Saí (Fim de Expediente)')">🏠 Fim de Expediente</button>
+            <button class="btn btn-acao" style="background:#475569;" onclick="prepararModalAvulso('Saí (Fim de Expediente)')">Encerrar expediente</button>
           </div>
         </div>
         
-        <div class="box">
-          <h3 style="margin: 0 0 16px; font-size: 1.1rem; color: var(--primary);">Ponto Manual / Interno</h3>
+        <div class="box"><details class="form-secundario" id="formPontoInterno"><summary>Registrar ponto interno</summary>
           <label for="obsManual">Observação (Opcional)</label>
           <input type="text" id="obsManual" placeholder="Ex: Organização de Estoque..." autocomplete="off" />
           <div class="grid-botoes">
@@ -628,21 +667,19 @@
             <button id="btnPausaMan" class="btn btn-pausa" onclick="baterPontoManual('Pausa')">Pausa</button>
             <button id="btnRetornoMan" class="btn btn-pausa" onclick="baterPontoManual('Retorno')">Retorno</button>
             <button id="btnSaidaMan" class="btn btn-saida" onclick="baterPontoManual('Saída')">Saída</button>
-          </div>
+          </div></details>
         </div>
 
-        <div class="box" style="border-color: rgba(245, 158, 11, 0.3);">
-          <h3 style="margin: 0 0 14px; font-size: 1.1rem; color: var(--warning);">Pedir Ajuste de Ponto</h3>
+        <div class="box" style="border-color: rgba(245, 158, 11, 0.3);"><details class="form-secundario"><summary>Pedir ajuste de ponto</summary>
           <div style="display:flex; gap:12px; margin-bottom:14px;">
             <select id="corrTipo" style="flex:1; margin-bottom:0;"><option value="Entrada">Entrada</option><option value="Pausa">Pausa</option><option value="Retorno">Retorno</option><option value="Saída">Saída</option></select>
             <input type="datetime-local" id="corrDataHora" style="flex:2; margin-bottom:0;" />
           </div>
           <input type="text" id="corrMotivo" placeholder="Motivo. Ex: Esqueci de bater a pausa" />
-          <button class="btn" style="background: var(--warning); color: #000;" onclick="enviarSolicitacao()">Enviar Pedido</button>
+          <button class="btn" style="background: var(--warning); color: #000;" onclick="enviarSolicitacao()">Enviar Pedido</button></details>
         </div>
 
-        <div class="box" style="border-color: #38bdf8;">
-          <h3 style="margin: 0 0 14px; font-size: 1.1rem; color: #38bdf8;">Solicitar Férias, Folga ou Atestado</h3>
+        <div class="box" style="border-color: #38bdf8;"><details class="form-secundario"><summary>Solicitar férias, folga ou atestado</summary>
           <label>Tipo de Ausência</label>
           <select id="ausTipo"><option value="Folga (Banco de Horas)">Folga Compensatória</option><option value="Férias">Férias Programadas</option><option value="Atestado Médico">Atestado Médico / Declaração</option></select>
           <div class="form-row" style="display:flex; gap:10px; margin-bottom:12px;">
@@ -651,31 +688,31 @@
           </div>
           <label>Observação / Justificativa</label><input type="text" id="ausMotivo" placeholder="Ex: Procedimento médico..." />
           <label>Comprovante (Foto/PDF)</label><input type="file" id="ausArquivo" accept="image/*,.pdf" />
-          <button class="btn" style="background:#0088cc;" onclick="enviarSolicitacaoAusencia()">Enviar para Aprovação</button>
+          <button class="btn" style="background:#0088cc;" onclick="enviarSolicitacaoAusencia()">Enviar para Aprovação</button></details>
         </div>
       </div>
 
       <!-- ABA: PERFIL E GRÁFICOS (BLOCO 2 - ATUALIZADA) -->
       <div id="tab-hist" class="tab-content">
-        <div class="box" style="border:none; padding:10px 0; background:transparent; box-shadow:none;">
-            <h3 style="margin: 0 0 16px; font-size: 1.2rem; color:var(--primary);">Meu Dashboard (Mês)</h3>
+        <h2 class="titulo-area">Meu perfil</h2><div class="box perfil-resumo" style="border:none; padding:10px 0; background:transparent; box-shadow:none;">
+            <h3 style="margin: 0 0 16px; font-size: 1.2rem; color:var(--primary);">Resumo do mês</h3>
             
             <!-- MÉTRICAS ATUALIZADAS (TMA e ESTRELAS) -->
             <div class="metrics">
                 <div class="card-metric"><div class="label">Visitas</div><div class="val" id="lblVisitasMes" style="color:var(--primary);">0</div></div>
-                <div class="card-metric"><div class="label">TMA (Média)</div><div class="val" id="lblTMA" style="color:#a855f7; font-size:1.1rem;">00:00</div></div>
+                <div class="card-metric"><div class="label">Tempo médio</div><div class="val" id="lblTMA" style="color:#a855f7; font-size:1.1rem;">00:00</div></div>
                 <div class="card-metric"><div class="label">Avaliação</div><div class="val" id="lblAvaliacao" style="color:var(--warning); font-size:1.1rem;">0.0 ⭐</div></div>
             </div>
             
             <div class="box" style="padding:15px; margin-bottom: 24px;">
-                <h4 style="text-align:center; color:var(--text-muted); font-size:0.85rem; margin-bottom:10px; text-transform:uppercase;">Distribuição de Horas</h4>
+                <h4 style="text-align:center; color:var(--text-muted); font-size:0.85rem; margin-bottom:10px; text-transform:uppercase;">Distribuição de horas</h4>
                 <div class="chart-container" style="height: 180px;"><canvas id="meuGrafico"></canvas></div>
             </div>
 
             <!-- RANKING TOP TECH (GAMIFICAÇÃO) -->
             <div class="box" style="border-color: #fbbf24; background: linear-gradient(135deg, rgba(245,158,11,0.1), transparent);">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                   <h3 style="margin: 0; font-size: 1.1rem; color: #fbbf24;">🏆 Ranking "Top Tech" (Mês)</h3>
+                   <h3 style="margin: 0; font-size: 1.1rem; color: #fbbf24;">Ranking mensal</h3>
                    <button class="btn-logout" onclick="carregarRankingTopTech(); hapticFeedback()">🔄</button>
                 </div>
                 <div id="listaRanking" style="font-size:0.9rem; color:var(--text-muted);">A calcular ranking...</div>
@@ -684,7 +721,7 @@
 
         <div class="box" style="border-color: var(--primary);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-             <div><h3 style="margin: 0; font-size: 1.1rem; color: #38bdf8;">🔔 Minhas Solicitações</h3></div>
+             <div><h3 style="margin: 0; font-size: 1.1rem; color: #38bdf8;">Minhas solicitações</h3></div>
              <button class="btn-logout" onclick="carregarMeusAjustes(usuarioAutenticado); hapticFeedback()">🔄</button>
           </div>
           <div id="listaMinhasSolicitacoes" style="margin-top:10px;"><div style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:10px;">A carregar solicitações...</div></div>
@@ -692,7 +729,7 @@
 
         <div class="box" style="border-color: #1e3a5f;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-             <h3 style="margin: 0; font-size: 1.1rem; color: #38bdf8;">🧰 Meu Ferramental & Carga</h3>
+             <h3 style="margin: 0; font-size: 1.1rem; color: #38bdf8;">Equipamentos sob minha responsabilidade</h3>
              <button class="btn-logout" onclick="carregarMeusEquipamentos(); hapticFeedback()">🔄</button>
           </div>
           <ul id="listaMeusEquipamentos" style="list-style:none; padding:0; font-size:0.88rem; display:flex; flex-direction:column; gap:8px;"></ul>
@@ -704,7 +741,7 @@
         </div>
 
         <div class="box" style="padding: 20px; margin-top: 16px;">
-          <h3 style="margin: 0 0 16px; font-size: 1.1rem;">Últimos Registos de Ponto</h3>
+          <h3 style="margin: 0 0 16px; font-size: 1.1rem;">Últimas batidas</h3>
           <table><thead><tr><th>Data/Hora</th><th>Ação</th><th>Observação</th></tr></thead><tbody id="tblCorpo"></tbody></table>
         </div>
       </div>
@@ -713,28 +750,28 @@
       <div id="tab-radar" class="tab-content">
         <div class="box" id="boxMapaWrapper">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-             <div><h3 style="margin: 0; font-size: 1.1rem; color: #38bdf8;">🗺️ Mapa da Equipe</h3></div>
+             <div><h2 class="titulo-area">Mapa da equipe</h2></div>
              <div style="display:flex; gap:8px;">
                 <button class="btn-logout" onclick="carregarRadar(true); hapticFeedback()">🔄 Atualizar</button>
-                <button class="btn-logout" style="border-color:var(--accent); color:var(--accent);" onclick="ativarModoNOC()" title="Ativar ecrã inteiro na TV">🖥️ Telão</button>
+                <button class="btn-logout" style="border-color:var(--accent); color:var(--accent);" onclick="ativarModoNOC()" title="Ativar ecrã inteiro na TV">Tela cheia</button>
              </div>
           </div>
           <div class="metrics" style="margin-bottom:14px;" id="radMetricsBox">
-             <div class="card-metric"><div class="label">Em Campo</div><div class="val" id="radAtivos" style="color:var(--accent);">0</div></div>
-             <div class="card-metric"><div class="label">Em Pausa</div><div class="val" id="radPausa" style="color:var(--warning);">0</div></div>
-             <div class="card-metric"><div class="label">Fora / Fim</div><div class="val" id="radFora" style="color:var(--danger);">0</div></div>
+             <div class="card-metric"><div class="label">Em campo</div><div class="val" id="radAtivos" style="color:var(--accent);">0</div></div>
+             <div class="card-metric"><div class="label">Em pausa</div><div class="val" id="radPausa" style="color:var(--warning);">0</div></div>
+             <div class="card-metric"><div class="label">Fora de turno</div><div class="val" id="radFora" style="color:var(--danger);">0</div></div>
           </div>
           <div id="mapaEquipa"></div>
-          <div id="areaRadar">A procurar posições...</div>
+          <h3 class="titulo-lista">Posições da equipe</h3><div id="areaRadar">A procurar posições...</div>
         </div>
       </div>
 
       <!-- ABA: WIKI TÉCNICA (BLOCO 2) -->
       <div id="tab-wiki" class="tab-content">
         <div class="box" style="border-color:#10b981;">
-          <h3 style="margin: 0 0 14px; font-size: 1.1rem; color: #10b981;">📚 Base de Conhecimento</h3>
-          <input type="text" id="buscaWiki" placeholder="Pesquisar IP, comando, cliente..." oninput="filtrarWiki()" style="margin-bottom:14px;" />
-          <div id="listaWiki">
+          <h2 class="titulo-area">Wiki técnica</h2>
+          <input type="search" id="buscaWiki" aria-label="Pesquisar na Wiki" placeholder="Pesquisar por comando, cliente ou IP" oninput="filtrarWiki()" style="margin-bottom:14px;" />
+          <p id="wikiResultado" role="status"></p><div id="listaWiki">
              <div style="text-align:center; color:var(--text-muted);">A carregar Wiki...</div>
           </div>
         </div>
@@ -1170,7 +1207,7 @@
            document.querySelector('header').style.display = 'flex';
            aplicarPermissoesAbas();
            document.getElementById('radMetricsBox').style.display = 'grid';
-           document.getElementById('mapaEquipa').style.height = '320px';
+           document.getElementById('mapaEquipa').style.height = '';
            if(mapaLeaflet) setTimeout(()=>mapaLeaflet.invalidateSize(), 300);
        }
     });
@@ -1349,20 +1386,26 @@
     ];
 
     function carregarWiki() {
-       const html = dadosWikiMock.map(w => `
-          <div class="wiki-card" style="background:var(--card-bg); border:1px solid var(--border); padding:12px; border-radius:10px; margin-bottom:10px; text-align:left;">
-             <strong style="color:#10b981;">${w.titulo}</strong>
-             <p style="font-size:0.85rem; color:var(--text); margin-top:6px;">${w.desc}</p>
-          </div>
-       `).join('');
-       document.getElementById('listaWiki').innerHTML = html;
+      const lista = document.getElementById('listaWiki');
+      lista.replaceChildren();
+      for (const artigo of dadosWikiMock) {
+        const card = document.createElement('details');
+        card.className = 'wiki-card';
+        const titulo = document.createElement('summary'), corpo = document.createElement('p');
+        titulo.textContent = artigo.titulo; corpo.textContent = artigo.desc;
+        card.append(titulo, corpo); lista.append(card);
+      }
+      filtrarWiki();
     }
-
     function filtrarWiki() {
-       const termo = document.getElementById('buscaWiki').value.toLowerCase();
-       document.querySelectorAll('.wiki-card').forEach(card => {
-          card.style.display = card.innerText.toLowerCase().includes(termo) ? 'block' : 'none';
-       });
+      const normalizar = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+      const termo = normalizar(document.getElementById('buscaWiki').value.trim());
+      let visiveis = 0;
+      for (const card of document.querySelectorAll('#listaWiki .wiki-card')) {
+        card.hidden = !normalizar(card.textContent).includes(termo);
+        if (!card.hidden) visiveis++;
+      }
+      document.getElementById('wikiResultado').textContent = visiveis ? visiveis + (visiveis === 1 ? ' artigo' : ' artigos') : 'Nenhum artigo encontrado.';
     }
 
     async function carregarRankingTopTech() {
