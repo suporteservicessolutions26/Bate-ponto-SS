@@ -154,6 +154,23 @@
     #ajusteJornada summary { padding: 14px 0; cursor: pointer; font-weight: 700; }
     #ajusteJornada label { display: block; margin: 10px 0; }
     #pedidosJornada:empty,#avisoAjuste:empty { display:none; }
+      .periodo-jornada { display:flex; gap:6px; margin:0 0 12px; }
+    .periodo-jornada button,#diasSemana button { min-height:44px; padding:10px 14px; color:inherit; background:transparent; border:1px solid #84989d; border-radius:8px; font:inherit; cursor:pointer; }
+    .periodo-jornada [aria-pressed=true],#diasSemana [aria-pressed=true] { background:#103a42; color:white; }
+    #diasSemana { display:grid; gap:6px; }
+    #diasSemana button { display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:left; width:100%; }
+    #semanaTotal { font-size:1.2rem; font-weight:bold; }
+    #detalhesSync summary { padding:12px 0; cursor:pointer; font-weight:bold; }
+    #listaSync button { min-height:44px; margin-inline-start:8px; }
+      .nav-semana { flex-wrap:wrap; }
+    .nav-semana button:disabled { opacity:.5; cursor:default; }
+      .controle-ponto summary { font-weight:700; cursor:pointer; padding:8px 0; }
+    .controle-ponto button,#lembreteSaida button { cursor:pointer; min-height:44px; padding:8px 12px; margin:4px; border-radius:8px; }
+    .controle-ponto fieldset { border:1px solid #80959b; border-radius:10px; margin:12px 0; }
+    #lembreteSaida { background:#fff3ce; color:#493700; padding:12px; border-radius:10px; }
+    #relatorioMensal article,#listaPendenciasGestor article { padding:10px 0; border-bottom:1px solid #80959b66; }
+    #relatorioMensal p { margin:.4em 0; }
+    @media print { body.imprimindo-ponto > :not(#copiaEspelho) { display:none!important; } #copiaEspelho { color:black; background:white; font:12pt sans-serif; } #copiaEspelho article { break-inside:avoid; } }
   </style>
 </head>
 <body>
@@ -387,8 +404,19 @@
 
       <!-- AGENDA -->
       <section id="tab-jornada" class="tab-content active" aria-labelledby="tituloJornada">
-        <div class="jornada-painel">
+        <nav class="periodo-jornada" aria-label="Período da jornada"><button type="button" id="verHoje" aria-pressed="true" onclick="periodoJornada(false)">Hoje</button><button type="button" id="verSemana" aria-pressed="false" onclick="periodoJornada(true)">Semana</button></nav>
+        <section class="jornada-historico" id="minhaSemana" hidden>
+          <h2>Minha semana</h2><p id="periodoSemana" aria-live="polite"></p>
+          <nav class="periodo-jornada nav-semana" aria-label="Escolher semana">
+            <button type="button" id="semanaAnterior" onclick="mudarSemana(-1)">Anterior</button>
+            <button type="button" id="semanaAtual" onclick="mudarSemana(0)">Semana atual</button>
+            <button type="button" id="semanaSeguinte" onclick="mudarSemana(1)">Seguinte</button>
+          </nav><p id="semanaTotal" aria-live="polite"></p>
+          <p id="metaSemana"></p><div id="diasSemana"></div><div id="detalheSemana"></div>
+        </section>
+        <div id="painelHoje"><div class="jornada-painel">
           <header class="jornada-topo"><h2 id="tituloJornada">Minha jornada</h2><span id="jornadaData"></span></header>
+          <aside id="lembreteSaida" hidden role="status"><strong>Confira a saída desta jornada</strong><p id="textoLembrete"></p><button type="button" onclick="consultarTurnoAberto()">Ver batidas do turno</button></aside>
           <p id="jornadaEstado" role="status">Consultando as batidas…</p>
           <button id="jornadaAcao" class="jornada-principal" disabled onclick="acionarJornada(this.dataset.tipo)">Aguarde</button>
           <button id="jornadaSaida" class="jornada-secundaria" hidden onclick="acionarJornada('Saída')">Encerrar jornada</button>
@@ -398,15 +426,42 @@
           <dl class="metricas-jornada"><div><dt>Trabalhadas</dt><dd id="resumoTotal"></dd></div><div><dt>Em pausa</dt><dd id="resumoPausa"></dd></div><div id="blocoExtra"><dt>Extras</dt><dd id="resumoExtra"></dd></div></dl>
         </section>
         <div class="jornada-historico"><h3>Batidas de hoje</h3><ol id="jornadaLista"></ol><p id="jornadaVazia"></p>
+        </div></div>
+        <div class="jornada-historico">
+          <details id="detalhesSync" ontoggle="if(this.open) listarSincronizacao()"><summary id="tituloSync">Sincronização</summary>
+            <ul id="listaSync"></ul><button type="button" class="jornada-principal" onclick="sincronizarAgora(this)">Sincronizar agora</button><p id="avisoSync" role="status"></p>
+          </details>
           <details id="ajusteJornada"><summary>Esqueci uma batida</summary>
             <form onsubmit="solicitarBatidaEsquecida(event)">
               <label>Tipo de batida<select name="tipo" required><option>Entrada</option><option>Pausa</option><option>Retorno</option><option>Saída</option></select></label>
-              <label>Data e horário<input name="quando" type="datetime-local" required></label>
+              <label>Data da batida<input name="dia" type="date" required></label><label>Horário<input name="hora" type="time" required></label>
               <label>Motivo<textarea name="motivo" required></textarea></label>
               <button type="submit" class="jornada-principal">Solicitar ajuste</button>
             </form>
           </details><p id="avisoAjuste" role="status"></p><ul id="pedidosJornada" aria-label="Solicitações de ajuste"></ul>
         </div>
+      <details class="jornada-historico controle-ponto" id="secEspelho" ontoggle="if(this.open && !document.getElementById('mesEspelho').value) abrirMesPonto()">
+          <summary>Espelho mensal e histórico de alterações</summary>
+          <label>Mês <input type="month" id="mesEspelho" onchange="consultarEspelho()"></label>
+          <div id="relatorioMensal" aria-live="polite"></div>
+          <button id="imprimirEspelho" type="button" hidden onclick="imprimirMensal()">Imprimir ou salvar PDF</button>
+        </details>
+        <details class="jornada-historico controle-ponto" id="secGestor" hidden ontoggle="if(this.open) iniciarGestao()">
+          <summary>Gestão de escalas e pendências</summary>
+          <label>Colaborador <select id="pessoaGestao" onchange="selecionarGestao()"></select></label>
+          <fieldset><legend>Escala e meta semanal</legend>
+            <label>Entrada prevista <input type="time" id="inicioEscala"></label>
+            <label>Saída prevista <input type="time" id="fimEscala"></label>
+            <label>Horas semanais <input type="number" min="0.25" max="168" step="0.25" id="metaEscala"></label>
+            <button type="button" onclick="gravarEscala(false)">Salvar horário e meta</button>
+            <button type="button" id="herdarEscala" onclick="gravarEscala(true)">Usar padrão</button>
+          </fieldset>
+          <p id="retornoGestao" role="status"></p><h3>Pendências de ponto</h3>
+          <label>Período <input type="month" id="mesGestao" onchange="buscarPendencias()"></label>
+          <button type="button" onclick="buscarPendencias()">Atualizar pendências</button>
+          <button type="button" id="espelhoGestor" onclick="abrirEspelhoPessoa()">Consultar espelho do colaborador</button>
+          <div id="listaPendenciasGestor" aria-live="polite"></div>
+        </details>
       </section>
       <div id="tab-itinerario" class="tab-content">
         <div class="header-relogio">
@@ -1804,7 +1859,7 @@
       const form = event.currentTarget, botao = form.querySelector('button');
       const aviso = document.getElementById('avisoAjuste');
       if (botao.disabled) return;
-      const dados = { tipo: form.elements.tipo.value, dataHoraCorreta: form.elements.quando.value, motivo: form.elements.motivo.value.trim() };
+      const dados = { tipo: form.elements.tipo.value, dataHoraCorreta: form.elements.dia.value + 'T' + form.elements.hora.value, motivo: form.elements.motivo.value.trim() };
       if (!dados.motivo) { aviso.textContent = 'Informe o motivo do ajuste.'; return; }
       if (!navigator.onLine) { aviso.textContent = 'Conecte-se para enviar o pedido de ajuste.'; return; }
       botao.disabled = true;
@@ -1818,7 +1873,233 @@
       finally { botao.disabled = false; }
     }
 
+    let diaSelecionado = '', referenciaSemana = '';
+    function mudarSemana(passo) {
+      if (!passo) referenciaSemana = '';
+      else {
+        const semana = jornada && jornada.semana;
+        if (!semana) return;
+        const [dia, mes, ano] = semana.dias[0].dia.split('/').map(Number);
+        const alvo = new Date(Date.UTC(ano, mes - 1, dia + passo * 7));
+        const [d, m, a] = jornada.dia.split('/').map(Number);
+        const hoje = new Date(Date.UTC(a, m - 1, d));
+        hoje.setUTCDate(hoje.getUTCDate() - (hoje.getUTCDay() + 6) % 7);
+        referenciaSemana = alvo >= hoje ? '' : alvo.toLocaleDateString('pt-BR', { timeZone:'UTC' });
+      }
+      diaSelecionado = '';
+      jornada = null;
+      desenharSemana();
+      carregarJornada();
+    }
+    function periodoJornada(semana) {
+      document.getElementById('painelHoje').hidden = semana;
+      document.getElementById('minhaSemana').hidden = !semana;
+      document.getElementById('verHoje').setAttribute('aria-pressed', String(!semana));
+      document.getElementById('verSemana').setAttribute('aria-pressed', String(semana));
+      if (semana) { desenharSemana(); carregarJornada(); }
+      else if (referenciaSemana) mudarSemana(0);
+    }
+
+    function abrirAjusteDia(dia, tipo, hora = '') {
+      const caixa = document.getElementById('ajusteJornada');
+      caixa.open = true;
+      const campos = caixa.querySelector('form').elements;
+      campos.tipo.value = tipo; campos.dia.value = dia.split('/').reverse().join('-');
+      campos.hora.value = hora; campos.hora.focus();
+    }
+
+    function horasSemana(minutos) {
+      return Math.floor(minutos / 60) + 'h' + String(minutos % 60).padStart(2, '0');
+    }
+
+    function desenharSemana() {
+      const lista = document.getElementById('diasSemana'), detalhe = document.getElementById('detalheSemana');
+      const semana = jornada && jornada.semana;
+      lista.replaceChildren(); detalhe.replaceChildren();
+      document.getElementById('periodoSemana').textContent = semana ? semana.dias[0].dia + ' a ' + semana.dias[6].dia : referenciaSemana ? 'Semana de ' + referenciaSemana : 'Semana atual';
+      document.getElementById('semanaAnterior').disabled = !semana;
+      document.getElementById('semanaSeguinte').disabled = !semana || !referenciaSemana;
+      document.getElementById('semanaAtual').disabled = !referenciaSemana;
+      document.getElementById('semanaTotal').textContent = semana ? horasSemana(semana.minutos) + ' em jornadas encerradas' + (jornadaEmCache ? ' · Última consulta salva' : '') : 'Conecte-se para consultar a semana.';
+      document.getElementById('metaSemana').textContent = semana && jornada.meta ? horasSemana(semana.minutos) + ' de ' + jornada.meta + 'h previstas' + (semana.dias.some(d => /aberto|andamento|Falta/.test(d.estado)) ? ' · Há jornadas em aberto' : '') : '';
+      if (!semana) return;
+      for (const [i, dia] of semana.dias.entries()) {
+        const botao = document.createElement('button'), valor = document.createElement('strong');
+        botao.type = 'button'; botao.setAttribute('aria-pressed', String(dia.dia === diaSelecionado));
+        botao.textContent = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'][i] + ' ' + dia.dia.slice(0, 5) + ' · ' + dia.estado;
+        valor.textContent = dia.fechadas ? horasSemana(dia.minutos) : '—';
+        botao.append(valor); lista.append(botao);
+        botao.onclick = () => { diaSelecionado = dia.dia; desenharSemana(); document.getElementById('detalheSemana').scrollIntoView({ block:'nearest' }); };
+        if (diaSelecionado !== dia.dia) continue;
+        const titulo = document.createElement('h3'); titulo.textContent = 'Batidas de ' + dia.dia;
+        detalhe.append(titulo);
+        for (const batida of dia.batidas) {
+          const linha = document.createElement('p'); linha.textContent = batida.dataHora.slice(0, 16) + ' · ' + batida.tipo; detalhe.append(linha);
+        }
+        const ajustar = document.createElement('button'); ajustar.type = 'button'; ajustar.className = 'jornada-principal';
+        const faltaSaida = /saída/.test(dia.estado);
+        ajustar.textContent = faltaSaida ? 'Pedir ajuste de saída' : 'Pedir ajuste de batida';
+        ajustar.onclick = () => abrirAjusteDia(dia.dia, faltaSaida ? 'Saída' : 'Entrada'); detalhe.append(ajustar);
+      }
+    }
+
+    const campoPonto = id => document.getElementById(id);
+    let configuracaoGestao, pessoaEspelho = '', consultaEspelho = 0, consultaGestao = 0;
+    async function apiControle(action, dados = {}) {
+      const res = await callAPI(action, dados);
+      if (!res || res.erro) throw new Error(res && res.erro || 'Não foi possível consultar o ponto.');
+      return res;
+    }
+    function mesPonto() {
+      const dia = jornada && jornada.dia || new Date().toLocaleDateString('pt-BR');
+      return dia.slice(6) + '-' + dia.slice(3,5);
+    }
+    function atualizarLembrete() {
+      const caixa = campoPonto('lembreteSaida');
+      const mostrar = jornada && jornada.fimPrevisto && Date.now() > jornada.fimPrevisto && !pendenciasBatida(usuarioAutenticado).some(b => b.tipoRegistro === 'Saída');
+      caixa.hidden = !mostrar;
+      if (mostrar) campoPonto('textoLembrete').textContent = 'Entrada em ' + jornada.entradaAberta.slice(0,16) + ' · Saída prevista em ' + new Date(jornada.fimPrevisto).toLocaleString('pt-BR',{timeZone:jornada.fuso, dateStyle:'short', timeStyle:'short'}) + '.';
+    }
+    setInterval(() => { if (usuarioAutenticado && !document.hidden) atualizarLembrete(); }, 15000);
+    function consultarTurnoAberto() {
+      abrirMesPonto(jornada.entradaAberta.slice(0,10).split('/').reverse().join('-').slice(0,7),'', jornada.entradaAberta.slice(0,10));
+    }
+    function abrirMesPonto(mes = mesPonto(), pessoa = '', diaFoco = '') {
+      pessoaEspelho = pessoa;
+      campoPonto('mesEspelho').value = mes;
+      campoPonto('secEspelho').open = true;
+      campoPonto('secEspelho').scrollIntoView({block:'start'});
+      consultarEspelho(diaFoco);
+    }
+    function textoPonto(pai, tag, texto) {
+      const el = document.createElement(tag); el.textContent = texto; pai.append(el); return el;
+    }
+    function listarBatidasRelatorio(pai, batidas) {
+      for (const b of batidas) {
+        const rotulo = b.dataHora.slice(0,16) + ' · ' + b.tipo;
+        if (!b.auditoria) { textoPonto(pai, 'p', rotulo); continue; }
+        const detalhe = document.createElement('details'); pai.append(detalhe);
+        textoPonto(detalhe, 'summary', rotulo + ' · Ver ajuste');
+        const a = b.auditoria;
+        textoPonto(detalhe,'p',a.legado || 'Aprovado por ' + a.gestor + ' em ' + a.decisao + ' · Motivo: ' + a.motivo);
+        for (const m of a.alteracoes || []) textoPonto(detalhe,'p','Saída ' + m.saida + ' · Trabalhadas: ' + (m.antes && m.antes.total || '—') + ' → ' + m.depois.total + ' · Extras: ' + (m.antes && m.antes.extra || '—') + ' → ' + m.depois.extra);
+      }
+    }
+    async function consultarEspelho(diaFoco = '') {
+      const painel = campoPonto('relatorioMensal'), versao = ++consultaEspelho;
+      painel.textContent = 'Consultando…'; campoPonto('imprimirEspelho').hidden = true;
+      try {
+        const r = await apiControle('espelhoMensal',{ mes:campoPonto('mesEspelho').value, colaborador:pessoaEspelho });
+        if (versao !== consultaEspelho) return;
+        painel.replaceChildren(); textoPonto(painel,'h3',r.nome + ' · ' + r.mes);
+        textoPonto(painel,'p','Trabalhadas: ' + r.total + ' · Pausa: ' + r.pausa + ' · Extras: ' + r.extra);
+        if (!r.turnos.length) textoPonto(painel,'p','Nenhuma batida neste mês.');
+        let foco;
+        const dias = new Map();
+        for (const turno of r.turnos) {
+          if (!dias.has(turno.data)) dias.set(turno.data, []);
+          dias.get(turno.data).push(turno);
+        }
+        for (const [data, turnos] of dias) {
+          if (turnos.length > 1) {
+            const minutos = turnos.filter(t => t.estado === 'Encerrada').reduce((soma,t) => {
+              const [h,m] = t.total.split(':').map(Number); return soma + h*60 + m;
+            },0);
+            textoPonto(painel,'h4',data + ' · Total encerrado do dia: ' + horasSemana(minutos));
+          }
+          for (const t of turnos) {
+          const artigo = document.createElement('article'); painel.append(artigo);
+          textoPonto(artigo,'h4',t.data + ' · ' + t.estado);
+          listarBatidasRelatorio(artigo,t.batidas);
+          if (t.estado === 'Encerrada') textoPonto(artigo,'p','Trabalhadas: ' + t.total + ' · Pausa: ' + t.pausa + ' · Extras: ' + t.extra);
+          if (t.data === diaFoco) foco = artigo;
+          }
+        }
+        campoPonto('imprimirEspelho').hidden = false;
+        if (foco) foco.scrollIntoView({ block:'center' });
+      } catch (e) { if (versao === consultaEspelho) painel.textContent = e.message; }
+    }
+    function imprimirMensal() {
+      const copia = campoPonto('relatorioMensal').cloneNode(true); copia.id = 'copiaEspelho';
+      copia.querySelectorAll('details').forEach(d => d.open = true);
+      document.body.append(copia); document.body.classList.add('imprimindo-ponto');
+      const limpar = () => { copia.remove(); document.body.classList.remove('imprimindo-ponto'); };
+      window.addEventListener('afterprint', limpar, {once:true}); window.print();
+    }
+    async function iniciarGestao() {
+      try {
+        configuracaoGestao = await apiControle('configEscalas');
+        const lista = campoPonto('pessoaGestao'), anterior = lista.value;
+        lista.replaceChildren(new Option('Padrão da equipe / todos',''));
+        configuracaoGestao.pessoas.forEach(p => lista.add(new Option(p.nome,p.nome)));
+        lista.value = anterior; campoPonto('mesGestao').value ||= mesPonto(); selecionarGestao();
+      } catch (e) { campoPonto('retornoGestao').textContent = e.message; }
+    }
+    function selecionarGestao() {
+      const p = configuracaoGestao.pessoas.find(p => p.nome === campoPonto('pessoaGestao').value);
+      const escala = p && p.escala || configuracaoGestao.padrao;
+      campoPonto('inicioEscala').value = escala.inicio; campoPonto('fimEscala').value = escala.fim;
+      campoPonto('metaEscala').value = escala.meta; campoPonto('herdarEscala').disabled = !(p && p.escala);
+      campoPonto('espelhoGestor').disabled = !p; buscarPendencias();
+    }
+    async function gravarEscala(herdar) {
+      try {
+        await apiControle('salvarEscala',{colaborador:campoPonto('pessoaGestao').value, inicio:campoPonto('inicioEscala').value, fim:campoPonto('fimEscala').value, meta:campoPonto('metaEscala').value, herdar});
+        campoPonto('retornoGestao').textContent = 'Escala salva.'; await iniciarGestao(); carregarJornada();
+      } catch(e) { campoPonto('retornoGestao').textContent = e.message; }
+    }
+    function abrirEspelhoPessoa() { abrirMesPonto(campoPonto('mesGestao').value,campoPonto('pessoaGestao').value); }
+    async function buscarPendencias() {
+      const painel = campoPonto('listaPendenciasGestor'), versao = ++consultaGestao;
+      painel.textContent = 'Consultando…';
+      try {
+        const mes = campoPonto('mesGestao').value;
+        const lista = await apiControle('pendenciasGestor',{ mes, colaborador:campoPonto('pessoaGestao').value });
+        if (versao !== consultaGestao) return;
+        painel.textContent = lista.length ? '' : 'Nenhuma pendência no período.';
+        for (const p of lista) {
+          const a = document.createElement('article'); painel.append(a);
+          textoPonto(a,'strong',p.nome + ' · ' + p.data + ' · ' + p.status);
+          if (p.batidas) listarBatidasRelatorio(a,p.batidas);
+          const abrir = textoPonto(a,'button','Ver batidas'); abrir.onclick = () => abrirMesPonto(mes,p.nome,p.data.slice(0,10));
+          if (p.linha) {
+            textoPonto(a,'p',p.tipo + ' · ' + p.motivo);
+            const botao = textoPonto(a,'button','Ver prévia do ajuste'); botao.onclick = () => julgar(p.linha,'Aprovado',p.nome,p.tipo,p.data,p.motivo);
+          }
+        }
+      } catch(e) { if (versao === consultaGestao) painel.textContent = e.message; }
+    }
+
+    function listarSincronizacao() {
+      const fila = pendenciasBatida(usuarioAutenticado), lista = document.getElementById('listaSync');
+      document.getElementById('tituloSync').textContent = fila.length ? fila.length + ' batida(s) por confirmar' : 'Detalhes da sincronização';
+      lista.replaceChildren();
+      const recusas = JSON.parse(localStorage.getItem('ponto.recusas.' + usuarioAutenticado) || '[]');
+      for (const item of [...fila, ...recusas]) {
+        const data = new Date(item.instante), opcoes = { timeZone: jornada && jornada.fuso || undefined };
+        const dia = data.toLocaleDateString('pt-BR', opcoes), hora = data.toLocaleTimeString('pt-BR', { ...opcoes, hour:'2-digit', minute:'2-digit' });
+        const linha = document.createElement('li');
+        linha.textContent = dia + ' ' + hora + ' · ' + (item.tipoRegistro || item.tipo) + ' · ' + (item.motivo || 'Pendente');
+        if (item.motivo) {
+          const ajustar = document.createElement('button'); ajustar.type = 'button'; ajustar.textContent = 'Pedir ajuste';
+          ajustar.onclick = () => abrirAjusteDia(dia, item.tipo, hora); linha.append(ajustar);
+        }
+        lista.append(linha);
+      }
+      if (!lista.childElementCount) lista.textContent = 'Nenhuma batida pendente ou recusada neste aparelho.';
+    }
+
+    async function sincronizarAgora(botao) {
+      botao.disabled = true;
+      try { await sincronizarBatidas(); listarSincronizacao();
+        document.getElementById('avisoSync').textContent = pendenciasBatida(usuarioAutenticado).length ? 'Ainda há batidas aguardando conexão ou confirmação.' : 'Nenhuma batida aguardando envio.';
+      } finally { botao.disabled = false; }
+    }
+
     function desenharJornada() {
+      atualizarLembrete();
+      listarSincronizacao();
+      if (!document.getElementById('minhaSemana').hidden) desenharSemana();
       const el = id => document.getElementById(id);
       const acao = el('jornadaAcao'), saida = el('jornadaSaida');
       acao.disabled = true; saida.hidden = true;
@@ -1880,9 +2161,9 @@
     async function carregarJornada() {
       const nome = usuarioAutenticado, pedido = ++carregamentoJornada;
       if (!nome) return;
-      const chave = 'ponto.jornada.' + nome;
+      const chave = 'ponto.jornada.' + nome + (referenciaSemana ? ':' + referenciaSemana : '');
       try {
-        const dados = await callAPI('getMinhaJornada');
+        const dados = await callAPI('getMinhaJornada', { referencia: referenciaSemana });
         if (pedido !== carregamentoJornada || nome !== usuarioAutenticado) return;
         if (!dados || !Array.isArray(dados.batidas)) throw new Error('Jornada indisponível');
         jornadaEmCache = false;
@@ -1985,6 +2266,7 @@
 
     function entrarNoSistema(nome, perfil) {
       usuarioAutenticado = nome; perfilAutenticado = perfil || 'Normal';
+      document.getElementById('secGestor').hidden = perfilAutenticado !== 'Admin';
       const recibo = JSON.parse(localStorage.getItem('ponto.recibo.' + nome) || 'null');
       if (recibo) mostrarRecibo(recibo.estado, recibo.mensagem);
       sincronizarBatidas(); 
@@ -2660,12 +2942,27 @@
       });
     }
 
-    function julgar(linha, acao, nome, tipo, dataCorreta, motivo) {
+    async function julgar(linha, acao, nome, tipo, dataCorreta, motivo) {
+      if (acao === 'Aprovado' && !String(dataCorreta).includes(' até ')) {
+        try {
+          const previa = await callAPI('preverAjuste', { linha });
+          if (!previa || !Array.isArray(previa.alteracoes)) return alert(previa && previa.erro || 'Prévia indisponível.');
+          const linhas = [previa.nome + ' · ' + previa.tipo + ' · ' + previa.quando];
+          for (const mudanca of previa.alteracoes) {
+            linhas.push('Saída: ' + mudanca.saida);
+            for (const [campo, label] of [['total','Trabalhadas'],['pausa','Pausa'],['extra','Extras']]) {
+              linhas.push(label + ': ' + (mudanca.antes && mudanca.antes[campo] || '—') + ' → ' + (mudanca.depois[campo] || '—'));
+            }
+          }
+          if (!previa.alteracoes.length) linhas.push('Jornada em aberto. O total será calculado ao registrar a saída.');
+          if (!confirm(linhas.join('\n') + '\n\nAprovar este ajuste?')) return;
+        } catch (err) { return alert('Falha ao consultar a prévia: ' + err.message); }
+      }
       let motivoRecusa = "";
       if (acao === 'Recusado') { motivoRecusa = prompt("Informe o motivo da recusa para o colaborador visualizar:"); if (motivoRecusa === null) return; }
       executarComLoader("A processar julgamento...", async () => { 
           const res = await callAPI('julgarSolicitacao', { linha: linha, acao: acao, nome: nome, tipo: tipo, dataCorreta: dataCorreta, motivo: motivo, motivoRecusa: motivoRecusa }); 
-          if(res.erro) alert(res.erro); else { exibirMsg(res.mensagem || "Decisão registrada.", false); carregarAprovacoes(); if (isAdmin()) carregarAusenciasEquipe(); } 
+          if(res.erro) alert(res.erro); else { exibirMsg(res.mensagem || "Decisão registrada.", false); carregarAprovacoes(); if (campoPonto("secGestor").open) buscarPendencias(); if (isAdmin()) carregarAusenciasEquipe(); } 
       });
     }
 
