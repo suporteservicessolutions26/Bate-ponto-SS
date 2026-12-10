@@ -2609,6 +2609,13 @@
           localStorage.setItem('ponto.recibo.' + nome, JSON.stringify({ estado, mensagem }));
           localStorage.removeItem(prefixoBatidas(nome) + dados.batidaId);
           mostrarRecibo(estado, mensagem);
+          if (res.bloqueiosAgenda) mostrarBloqueioAgenda(res.bloqueiosAgenda);
+          if (res.sucesso && dados.tipoRegistro === 'Saída') {
+            campoPonto('bloqueioAgenda').hidden = true;
+            if (dados.visitaFinal?.linha) localStorage.removeItem('sla_start_' + dados.visitaFinal.linha);
+            sessionStorage.removeItem('cacheAgenda_' + nome);
+            carregarItinerario(false);
+          }
         }
       } finally {
         if (resultados.size && usuarioAutenticado === nome) {
@@ -2709,12 +2716,12 @@
       return agenda.filter(d=>d.tecnico===usuarioAutenticado && d.data===hoje && d.linha!==ignorarLinha && ['Pendente','Em Andamento'].includes(d.status) && !/base|interno/i.test(d.cliente));
     }
     function getQtdPendenciasAgenda(ignorarLinha) { return pendenciasDaAgenda(ignorarLinha).length; }
-    function mostrarBloqueioAgenda(ignorarLinha) {
-      const lista=pendenciasDaAgenda(ignorarLinha);
+    function mostrarBloqueioAgenda(lista) {
       if(!lista.length)return false;
       const caixa=campoPonto('bloqueioAgenda');caixa.replaceChildren();
       textoPonto(caixa,'strong','Atendimentos que precisam ser finalizados');
-      for(const v of lista)botaoCentro(caixa,v.cliente+' · '+v.horario+' · Abrir atendimento',()=>{
+      for(const v of lista)botaoCentro(caixa,v.cliente+' · '+v.status+' · Abrir atendimento',()=>{
+        if (!v.linha) { document.getElementById('chkCliente').value=v.cliente; abrirAba('tab-form',document.querySelector('[onclick*="tab-form"]')); return; }
         abrirAba('tab-itinerario',campoPonto('btnAbaAgenda'));
         document.getElementById('visita-'+v.linha)?.scrollIntoView({block:'center'});
         campoPonto('voltarAoPonto').hidden=false;
@@ -2751,7 +2758,7 @@
 
     function baterPontoManual(tipo, isRapido = false) {
       if (tipo === 'Saída') { 
-         if (mostrarBloqueioAgenda()) return;
+
          if (!confirm("Deseja encerrar o turno de hoje?")) return; 
       }
       let obs = isRapido ? "" : (document.getElementById("obsManual") ? document.getElementById("obsManual").value : "");
@@ -2875,7 +2882,8 @@
       const dados = await callAPI('getItinerario', { nome: nomeBusca });
       if(forcar) hideLoading();
       if (Array.isArray(dados) && !dados.length) sessionStorage.removeItem('cacheAgenda_'+usuarioAutenticado);
-      if (!dados || dados.erro || dados.length === 0) { safeSetHTML("listaItinerario", "Sua agenda está livre."); return; }
+      if (!Array.isArray(dados)) { safeSetText('listaItinerario', dados?.erro || 'Não foi possível carregar a agenda.'); return; }
+      if (dados.length === 0) { safeSetHTML("listaItinerario", "Sua agenda está livre."); return; }
       
       sessionStorage.setItem('cacheAgenda_' + usuarioAutenticado, JSON.stringify(dados));
       const hojeStr = new Date().toLocaleDateString('pt-BR');
@@ -2920,40 +2928,53 @@
 
     async function checkinGeolocalizado(cliente, tipo, linhaAgenda, coordsCadastradas) {
       if (tipo === 'Forçar Remoção') { 
-          if(confirm("Remover este compromisso?")) { executarComLoader("A forçar remoção...", async () => { await callAPI('atualizarStatusItinerario', { linha: linhaAgenda, status: 'Concluído' }); sessionStorage.removeItem('cacheAgenda_' + usuarioAutenticado); carregarItinerario(false); }); } 
+          if(confirm("Remover este compromisso?")) { executarComLoader("A forçar remoção...", async () => { await apiControle('atualizarStatusItinerario', { linha: linhaAgenda, status: 'Concluído' }); sessionStorage.removeItem('cacheAgenda_' + usuarioAutenticado); carregarItinerario(false); }); } 
           return; 
       }
       if (tipo === 'Pausa SLA') {
-         if (confirm("Congelar o SLA (aguardando cliente)?")) { alert("SLA Pausado."); await callAPI('atualizarStatusItinerario', { linha: linhaAgenda, status: 'Pendente' }); sessionStorage.removeItem('cacheAgenda_' + usuarioAutenticado); carregarItinerario(false); }
+         if (confirm("Congelar o SLA (aguardando cliente)?")) { await executarComLoader('Pausando SLA...', async () => { await apiControle('atualizarStatusItinerario', { linha: linhaAgenda, status: 'Pendente' }); exibirMsg('SLA pausado.', false); await carregarItinerario(false); }); }
          return;
       }
-      if (tipo.includes('Fim') && mostrarBloqueioAgenda(linhaAgenda)) return;
-      
+
       executarComLoader("A registar check-in...", async () => {
          let locUrl = await obterLocalizacao();
          let ehBase = cliente.toLowerCase().includes('base') || cliente.toLowerCase().includes('interno');
          
-         if (ehBase) { processarVisita(cliente, tipo, linhaAgenda, locUrl, ""); return; }
+         if (ehBase) { await processarVisita(cliente, tipo, linhaAgenda, locUrl, ""); return; }
          if (tipo.includes('Saí') || tipo === 'Cliente Ausente') { hideLoading(); prepararModalAgenda(cliente, tipo, linhaAgenda); return; }
-         processarVisita(cliente, tipo, linhaAgenda, locUrl, "");
+         await processarVisita(cliente, tipo, linhaAgenda, locUrl, "");
       });
     }
 
     function checkinAvulso(acao) {
       let elCli = document.getElementById('chkCliente'); if(!elCli) return;
       const cli = elCli.value.trim(); if(!cli) return alert("Informe o local avulso.");
-      if (acao.includes('Fim de Expediente') && mostrarBloqueioAgenda()) return;
+
       let ehBase = cli.toLowerCase().includes('base') || cli.toLowerCase().includes('interno');
       if(acao.includes('Saí') && !ehBase) { prepararModalAvulso(acao); return; }
       
       executarComLoader("A gravar check-in...", async () => {
          let loc = await obterLocalizacao(), batInfo = await obterInfoBateria();
          let logAcao = ehBase ? (acao === 'Cheguei' ? "Interno Base (Início)" : "Interno Base (Fim)") : acao;
-         await callAPI('registrarCheckin', { cliente: cli, acao: logAcao, observacao: "Visita Avulsa" + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
-         if (acao === 'Cheguei' && statusGlobalPonto === 'Saída') await enviarPonto({ tipoRegistro: 'Entrada', observacao: "Início (Avulso): " + cli + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
-         if (acao.includes('Fim de Expediente')) await enviarPonto({ tipoRegistro: 'Saída', observacao: "Fim Avulso: " + cli + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
+         if (acao.includes('Fim de Expediente')) {
+           await finalizarComPonto({origem:'avulsa', cliente:cli, observacao:batInfo}, loc);
+         } else {
+           await confirmarEntradaVisita(acao,cli,loc);
+           await apiControle('registrarCheckin', {cliente:cli, acao:logAcao, observacao:'Visita Avulsa' + batInfo, nomeColaborador:usuarioAutenticado, localizacao:loc});
+         }
          elCli.value = ""; carregarHistoricoEAtualizarBotoes(usuarioAutenticado); exibirMsg("Registado!", false);
       });
+    }
+
+    async function finalizarComPonto(visitaFinal, loc) {
+      const res = await enviarPonto({tipoRegistro:'Saída', nomeColaborador:usuarioAutenticado, observacao:'Fim: ' + visitaFinal.cliente, localizacao:loc, visitaFinal});
+      if (!res?.sucesso) throw new Error(res?.erro || 'Saída e finalização salvas no aparelho. Aguardando confirmação da planilha.');
+    }
+
+    async function confirmarEntradaVisita(acao, cliente, loc) {
+      if (acao !== 'Cheguei' || statusGlobalPonto !== 'Saída') return;
+      const res = await enviarPonto({tipoRegistro:'Entrada', nomeColaborador:usuarioAutenticado, observacao:'Início: ' + cliente, localizacao:loc});
+      if (!res?.sucesso) throw new Error(res?.erro || 'Entrada aguardando sincronização. Registre a chegada após a confirmação.');
     }
 
     async function processarVisita(cliente, tipo, linhaAgenda, loc, linksExtra) {
@@ -2962,17 +2983,20 @@
       if(ehBase) logAcao = tipo === 'Cheguei' ? "Interno Base (Início)" : "Interno Base (Fim)";
 
       let batInfo = await obterInfoBateria();
-      let slaInfo = (linhaAgenda && (tipo.includes('Saí') || tipo === 'Cliente Ausente')) ? await callAPI('obterSLA', { linha: linhaAgenda }) : null;
-      let slaDuracao = (slaInfo && slaInfo.sucesso && slaInfo.totalMs > 0) ? ` [SLA Fim: ${obterDuracaoSlaFormatada(slaInfo.totalMs).texto}]` : "";
-
-      if (linhaAgenda && (tipo.includes('Saí') || tipo === 'Cliente Ausente')) localStorage.removeItem('sla_start_' + linhaAgenda);
-
-      await callAPI('registrarCheckin', { cliente: cliente, acao: logAcao, observacao: "Via Agenda " + linksExtra + slaDuracao + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
-      if (tipo === 'Cheguei' && statusGlobalPonto === 'Saída') await enviarPonto({ tipoRegistro: 'Entrada', observacao: "Início: " + cliente + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
-      if (linhaAgenda && tipo === 'Cheguei') await callAPI('atualizarStatusItinerario', { linha: linhaAgenda, status: 'Em Andamento' });
-      if (tipo.includes('Fim de Expediente')) await enviarPonto({ tipoRegistro: 'Saída', observacao: "Fim: " + cliente + " " + linksExtra + slaDuracao + batInfo, nomeColaborador: usuarioAutenticado, localizacao: loc });
-      if ((tipo.includes('Saí') || tipo === 'Cliente Ausente') && linhaAgenda) await callAPI('atualizarStatusItinerario', { linha: linhaAgenda, status: (tipo === 'Cliente Ausente' ? 'Perdida' : 'Concluído') });
-      
+      const agenda = JSON.parse(sessionStorage.getItem('cacheAgenda_' + usuarioAutenticado) || '[]');
+      const visita = agenda.find(v => v.linha === linhaAgenda && v.cliente === cliente);
+      if (!visita?.referencia) { await carregarItinerario(false); throw new Error('Agenda atualizada. Selecione o atendimento novamente.'); }
+      if (tipo.includes('Fim de Expediente')) {
+        await finalizarComPonto({origem:'agenda', cliente, linha:linhaAgenda, referencia:visita.referencia, observacao:linksExtra + batInfo}, loc);
+      } else {
+        await confirmarEntradaVisita(tipo, cliente, loc);
+        const status = tipo === 'Cheguei' ? 'Em Andamento' : tipo === 'Cliente Ausente' ? 'Perdida' : 'Concluído';
+        const sla = tipo !== 'Cheguei' ? await callAPI('obterSLA', {linha:linhaAgenda}) : null;
+        if (sla?.totalMs > 0) linksExtra += ' [SLA Fim: ' + obterDuracaoSlaFormatada(sla.totalMs).texto + ']';
+        await apiControle('atualizarStatusItinerario', {linha:linhaAgenda, referencia:visita.referencia, status});
+        await apiControle('registrarCheckin', {cliente, acao:logAcao, observacao:'Via Agenda ' + linksExtra + batInfo, nomeColaborador:usuarioAutenticado, localizacao:loc});
+      }
+      if (tipo !== 'Cheguei') localStorage.removeItem('sla_start_' + linhaAgenda);
       sessionStorage.removeItem('cacheAgenda_' + usuarioAutenticado); carregarItinerario(false); carregarHistoricoEAtualizarBotoes(usuarioAutenticado); exibirMsg("Concluído!", false);
     }
 
@@ -3110,8 +3134,11 @@
            if (pendenteLinhaAgenda) { 
                await processarVisita(pendenteCliente, pendenteAcao, pendenteLinhaAgenda, loc, linksExtra); 
            } else { 
-               await callAPI('registrarCheckin', { cliente: pendenteCliente, acao: pendenteAcao, observacao: "Visita Avulsa" + linksExtra, nomeColaborador: usuarioAutenticado, localizacao: loc }); 
-               if (pendenteAcao.includes('Fim de Expediente')) await enviarPonto({ tipoRegistro: 'Saída', observacao: "Fim Avulso: " + pendenteCliente + " " + linksExtra, nomeColaborador: usuarioAutenticado, localizacao: loc }); 
+               if (pendenteAcao.includes('Fim de Expediente')) {
+                 await finalizarComPonto({origem:'avulsa',cliente:pendenteCliente,observacao:linksExtra}, loc);
+               } else {
+                 await apiControle('registrarCheckin', { cliente: pendenteCliente, acao: pendenteAcao, observacao: 'Visita Avulsa' + linksExtra, nomeColaborador: usuarioAutenticado, localizacao: loc });
+               }
                let elCli = document.getElementById('chkCliente'); if(elCli) elCli.value = ""; 
                carregarHistoricoEAtualizarBotoes(usuarioAutenticado); 
            }

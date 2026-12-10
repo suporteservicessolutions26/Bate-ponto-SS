@@ -1,4 +1,4 @@
-const CACHE_NAME = 'portal-ss-v61';
+const CACHE_NAME = 'portal-ss-v62';
 const urlsToCache = [
   './index.html',
   './manifest.json',
