@@ -245,6 +245,38 @@
     #tab-itinerario #relogio { font-size:2.4rem; color:#c4f6d7; }
     #tab-itinerario #data-atual { color:#d7e8e2; }
     #listaItinerario .card-itinerario { background:var(--bg); border-radius:12px; margin:10px 0; padding:16px; text-align:left; }
+    #tab-itinerario.agenda-calendario { max-width:800px; margin-inline:auto; }
+    #tab-itinerario.agenda-calendario.active { display:block; }
+    .agenda-calendario > :is(.header-relogio,#aviso-trabalho-interno) { display:none!important; }
+    .agenda-calendario .fila-visitas { margin-top:14px; }
+    .agenda-calendario #agendaTituloLista { display:none; }
+    .agenda-calendario .agenda-topo { justify-content:flex-end; }
+    .agenda-topo { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+    .agenda-topo h3 { margin:0; }
+    .agenda-controles { display:flex; align-items:center; flex-wrap:wrap; gap:8px; justify-content:space-between; }
+    .agenda-controles > div { display:flex; align-items:center; gap:6px; }
+    .agenda-controles button,.agenda-topo button,.agenda-semana button { min-height:44px; border:1px solid var(--border); border-radius:10px; padding:8px 10px; background:var(--bg); color:var(--text); cursor:pointer; }
+    .agenda-controles button { min-width:44px; }
+    #diaAgenda { width:auto; min-height:44px; margin:0; padding:6px; }
+    .agenda-semana { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; margin:12px 0 18px; }
+    .agenda-semana button { display:grid; place-items:center; gap:3px; padding:6px 0; }
+    .agenda-semana small { font-size:.68rem; }
+    .agenda-semana button[aria-pressed="true"] { border-color:var(--marca); background:var(--superficie); color:var(--marca); }
+    .agenda-semana button[aria-current="date"] strong { text-decoration:underline; text-underline-offset:3px; }
+    .agenda-semana .agenda-marca { width:5px; height:5px; border-radius:50%; background:currentColor; }
+    .agenda-semana .agenda-marca.vazia { visibility:hidden; }
+    #agendaDataTitulo { margin:4px 0; font-size:1.15rem; }
+    #agendaResumo,#agendaConexao { font-size:.85rem; color:var(--text-muted); margin:4px 0 12px; }
+    .agenda-calendario #listaItinerario { display:grid; gap:8px; text-align:left; }
+    .agenda-visita { display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; padding:14px; border:1px solid var(--border); border-radius:12px; background:var(--bg); }
+    .agenda-visita time { font-weight:700; font-variant-numeric:tabular-nums; color:var(--marca); }
+    .agenda-visita h4,.agenda-visita p { margin:0 0 5px; overflow-wrap:anywhere; }
+    .agenda-visita p { color:var(--text-muted); font-size:.86rem; }
+    .agenda-etiqueta { display:inline-block; margin:3px 6px 0 0; border:1px solid var(--border); padding:3px 8px; border-radius:999px; font-size:.75rem; }
+    .agenda-etiqueta.andamento,.agenda-etiqueta.pausada,.agenda-etiqueta.alta { color:var(--warning); }
+    .agenda-etiqueta.concluida { color:var(--marca); }
+    .agenda-etiqueta.perdida,.agenda-etiqueta.critica { color:var(--danger); }
+    @media(max-width:380px) { .agenda-calendario .fila-visitas { padding:12px; } }
     .form-secundario > summary,.wiki-card > summary { cursor:pointer; font-weight:650; color:var(--text); padding:8px 0; min-height:44px; align-content:center; }
     .form-secundario > summary::marker,.wiki-card > summary::marker {color:var(--marca);}
     .form-secundario[open] > summary { margin-bottom:12px; border-bottom:1px solid var(--border); }
@@ -671,11 +703,24 @@
         </div>
 
         <section class="fila-visitas">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px;">
-             <h3 style="margin: 0; font-size: 1.2rem; color: #fcd34d;">Visitas agendadas</h3>
-             <button class="btn-logout" style="background:var(--card-bg); font-weight:700;" onclick="carregarItinerario(true); hapticFeedback()">🔄 Atualizar</button>
+          <div class="agenda-topo">
+             <h3 id="agendaTituloLista">Visitas agendadas</h3>
+             <button type="button" onclick="carregarItinerario(true)">Atualizar</button>
           </div>
-          <label id="filtroDataAgenda" hidden>Dia dos atendimentos <input type="date" id="diaAgenda" onchange="renderizarCalendarioAgenda(agendaCarregada)"></label>
+          <div id="filtroDataAgenda" hidden>
+            <div class="agenda-controles">
+              <div role="group" aria-label="Navegação da agenda">
+                <button type="button" aria-label="Dia anterior" onclick="selecionarDiaAgenda(-1)">‹</button>
+                <button type="button" onclick="selecionarDiaAgenda()">Hoje</button>
+                <button type="button" aria-label="Próximo dia" onclick="selecionarDiaAgenda(1)">›</button>
+              </div>
+              <input type="date" id="diaAgenda" aria-label="Ir para uma data" onchange="renderizarCalendarioAgenda()">
+            </div>
+            <nav class="agenda-semana" id="agendaSemana" aria-label="Dias da semana"></nav>
+            <h3 id="agendaDataTitulo"></h3>
+            <p id="agendaResumo" role="status"></p>
+            <p id="agendaConexao" role="status" hidden></p>
+          </div>
           <input type="text" id="filtroBuscaAgenda" aria-label="Filtrar visitas" placeholder="Filtrar por cliente ou endereço" oninput="filtrarCardsAgenda()" style="margin-bottom:14px; padding:11px 14px; font-size:0.9rem;" />
           <div id="listaItinerario" style="text-align: center; color: var(--text-muted);">A carregar agenda...</div>
         </section>
@@ -2668,6 +2713,8 @@
       
       aplicarPermissoesAbas();
       if (!isAdmin()) {
+        campoPonto('tab-itinerario').classList.add('agenda-calendario');
+        campoPonto('filtroDataAgenda').hidden = false;
         const avulso = campoPonto('avulsoJornada');
         avulso.append(campoPonto('boxVisitaAvulsa'));
         avulso.hidden = false;
@@ -2893,6 +2940,7 @@
     }
 
     function filtrarCardsAgenda() {
+       if (!isAdmin()) return renderizarDiaAgenda();
        const termo = (document.getElementById("filtroBuscaAgenda")?.value || "").toLowerCase();
        document.querySelectorAll("#listaItinerario .card-itinerario").forEach(card => { card.style.display = card.innerText.toLowerCase().includes(termo) ? "block" : "none"; });
     }
@@ -2905,22 +2953,90 @@
       return new Date().toLocaleDateString('pt-BR', {timeZone:'America/Sao_Paulo'});
     }
 
-    function renderizarCalendarioAgenda(dados) {
-      const dia = campoPonto('diaAgenda');
-      if (!dia.value) dia.value = hojeAgenda().split('/').reverse().join('-');
-      const data = dia.value.split('-').reverse().join('/');
-      const visitas = dados.filter(d => d.data === data).sort((a,b) => a.horario.localeCompare(b.horario));
+    const dataAgendaPorExtenso = new Intl.DateTimeFormat('pt-BR', {weekday:'long', day:'numeric', month:'long', year:'numeric', timeZone:'UTC'});
+    const semanasAgenda = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+    let agendaConsultada = false;
+
+    function dataAgendaISO(dia) { return dia.split('/').reverse().join('-'); }
+    function dataAgendaUTC(iso) { return new Date(iso + 'T12:00:00Z'); }
+
+    function selecionarDiaAgenda(passo) {
+      const campo = campoPonto('diaAgenda');
+      const hoje = dataAgendaISO(hojeAgenda());
+      const data = dataAgendaUTC(passo ? campo.value || hoje : hoje);
+      if (passo) data.setUTCDate(data.getUTCDate() + passo);
+      campo.value = data.toISOString().slice(0,10);
+      renderizarCalendarioAgenda();
+    }
+
+    function renderizarCalendarioAgenda() {
+      const campo = campoPonto('diaAgenda');
+      const hoje = dataAgendaISO(hojeAgenda());
+      if (!campo.value) campo.value = hoje;
+      const segunda = dataAgendaUTC(campo.value);
+      segunda.setUTCDate(segunda.getUTCDate() - (segunda.getUTCDay() + 6) % 7);
+      const diasComVisita = new Set(agendaCarregada.map(v => dataAgendaISO(v.data)));
+      const semana = campoPonto('agendaSemana');
+      const foco = semana.contains(document.activeElement);
+      semana.replaceChildren();
+
+      semanasAgenda.forEach((nome, posicao) => {
+        const data = new Date(segunda);
+        data.setUTCDate(data.getUTCDate() + posicao);
+        const iso = data.toISOString().slice(0,10);
+        const botao = document.createElement('button');
+        botao.type = 'button';
+        botao.setAttribute('aria-pressed', String(iso === campo.value));
+        if (iso === hoje) botao.setAttribute('aria-current', 'date');
+        botao.setAttribute('aria-label', dataAgendaPorExtenso.format(data) + (diasComVisita.has(iso) ? ', com atendimentos' : ''));
+        textoPonto(botao,'small',nome);
+        textoPonto(botao,'strong',String(data.getUTCDate()));
+        textoPonto(botao,'span','').className = 'agenda-marca' + (diasComVisita.has(iso) ? '' : ' vazia');
+        botao.onclick = () => { campo.value = iso; renderizarCalendarioAgenda(); };
+        semana.append(botao);
+        if (foco && iso === campo.value) botao.focus();
+      });
+      campoPonto('agendaDataTitulo').textContent = dataAgendaPorExtenso.format(dataAgendaUTC(campo.value));
+      renderizarDiaAgenda();
+    }
+
+    function buscaAgendaNormalizada(texto) {
+      return texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+    }
+
+    function renderizarDiaAgenda() {
+      const dia = campoPonto('diaAgenda').value;
       const lista = campoPonto('listaItinerario');
+      if (!agendaConsultada) return;
+      const termo = buscaAgendaNormalizada(campoPonto('filtroBuscaAgenda').value);
+      const visitas = agendaCarregada.filter(v => dataAgendaISO(v.data) === dia);
+      const exibidas = visitas.filter(v => buscaAgendaNormalizada([v.cliente,v.endereco].join(' ')).includes(termo));
+      exibidas.sort((a,b) => (a.horario || '99:99').localeCompare(b.horario || '99:99','pt-BR',{numeric:true}));
+      campoPonto('agendaResumo').textContent = termo && visitas.length
+        ? exibidas.length + ' de ' + visitas.length + ' atendimentos'
+        : visitas.length === 1 ? '1 atendimento' : visitas.length + ' atendimentos';
       lista.replaceChildren();
-      for (const visita of visitas) {
+      for (const visita of exibidas) {
         const card = document.createElement('article');
-        card.className = 'card-itinerario';
-        textoPonto(card,'strong',visita.horario + ' · ' + visita.cliente);
-        textoPonto(card,'p',[visita.endereco, visita.status].filter(Boolean).join(' · '));
+        card.className = 'agenda-visita';
+        const hora = textoPonto(card,visita.horario ? 'time' : 'span',visita.horario || 'Sem horário');
+        if (/^\d{2}:\d{2}$/.test(visita.horario)) hora.dateTime = visita.horario;
+        const detalhes = document.createElement('div');
+        textoPonto(detalhes,'h4',visita.cliente);
+        if (visita.endereco) textoPonto(detalhes,'p',visita.endereco);
+
+        const estados = {'Pendente':['Agendado',''], 'Em Andamento':['Em andamento','andamento'],
+          'Concluído':['Concluído','concluida'], 'Perdida':['Visita perdida','perdida']};
+        const [rotulo, classe] = visita.status === 'Pendente' && visita.slaStatus === 'Pausado'
+          ? ['Em espera','pausada'] : estados[visita.status] || [visita.status,''];
+        if (rotulo) textoPonto(detalhes,'span',rotulo).className = 'agenda-etiqueta ' + classe;
+        if (['Alta','Crítica'].includes(visita.prioridade)) {
+          textoPonto(detalhes,'span','Prioridade ' + visita.prioridade.toLowerCase()).className = 'agenda-etiqueta ' + (visita.prioridade === 'Alta' ? 'alta' : 'critica');
+        }
+        card.append(detalhes);
         lista.append(card);
       }
-      if (!visitas.length) lista.textContent = 'Nenhum atendimento agendado para este dia.';
-      filtrarCardsAgenda();
+      if (!exibidas.length) textoPonto(lista,'p',visitas.length ? 'Nenhum atendimento corresponde à busca.' : 'Nenhum atendimento agendado neste dia.');
     }
 
     async function carregarItinerario(forcar = false) {
@@ -2931,16 +3047,24 @@
       catch (erro) {
         if (consulta === consultaAgenda) {
           safeSetText('atendimentosJornada', 'Não foi possível atualizar os atendimentos.');
-          safeSetText('listaItinerario', erro.message);
+          if (!isAdmin()) {
+            const aviso = campoPonto('agendaConexao');
+            aviso.hidden = false;
+            aviso.textContent = agendaConsultada ? 'Sem atualização. Exibindo a última agenda consultada.' : 'Não foi possível carregar a agenda. Toque em Atualizar para tentar novamente.';
+            if (!agendaConsultada) safeSetText('listaItinerario','');
+            renderizarCalendarioAgenda();
+          } else safeSetText('listaItinerario', erro.message);
         }
         return;
       } finally { if (forcar) hideLoading(); }
       if (consulta !== consultaAgenda) return;
       agendaCarregada = dados;
+      agendaConsultada = true;
+      campoPonto('agendaConexao').hidden = true;
       sessionStorage.setItem('cacheAgenda_' + usuarioAutenticado, JSON.stringify(dados));
       const hojeStr = hojeAgenda();
       campoPonto('filtroDataAgenda').hidden = isAdmin();
-      if (!isAdmin()) renderizarCalendarioAgenda(dados);
+      if (!isAdmin()) renderizarCalendarioAgenda();
       renderizarVisitasOperacionais(dados.filter(d =>
         d.tecnico === usuarioAutenticado && (d.data === hojeStr || d.status === 'Em Andamento' || d.slaStatus === 'Pausado' || visitasBloqueandoSaida.has(d.linha))
       ), 'atendimentosJornada', hojeStr);
