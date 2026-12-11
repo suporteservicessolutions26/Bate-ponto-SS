@@ -354,7 +354,7 @@
            </div>
         </div>
         
-        <textarea id="txtObservacaoOS" rows="3" placeholder="Descreva os serviços prestados..." oninput="salvarRascunhoOS(this.value)"></textarea>
+        <textarea id="txtObservacaoOS" rows="3" aria-label="O que foi feito no chamado (obrigatório)" placeholder="Descreva o que foi feito no chamado (obrigatório)" oninput="salvarRascunhoOS(this.value)"></textarea>
      </div>
 
      <div id="box-materiais" style="margin-bottom:15px; text-align:left; background: var(--bg); padding: 14px; border-radius: 12px; border: 1px solid var(--border); display: none;">
@@ -372,7 +372,7 @@
      </div>
 
      <div id="box-avaliacao" style="text-align:center; margin-bottom:20px; padding-bottom:20px; border-bottom:1px solid var(--border);">
-        <label style="text-align:center;">Avaliação do Cliente</label>
+        <label style="text-align:center;">Avaliação do cliente (obrigatória)</label>
         <div class="star-rating" id="starContainer">
            <span onclick="setRating(1); hapticFeedback()">★</span>
            <span onclick="setRating(2); hapticFeedback()">★</span>
@@ -566,6 +566,11 @@
           <button id="jornadaAcao" class="jornada-principal" disabled onclick="acionarJornada(this.dataset.tipo)">Aguarde</button>
           <button id="jornadaSaida" class="jornada-secundaria" hidden onclick="acionarJornada('Saída')">Encerrar jornada</button>
         </div>
+        <section class="jornada-historico" aria-labelledby="tituloAtendimentosJornada">
+          <h3 id="tituloAtendimentosJornada">Atendimentos da jornada</h3>
+          <div id="atendimentosJornada" aria-live="polite">Carregando atendimentos…</div>
+          <details id="avulsoJornada" hidden><summary>Atendimento avulso</summary></details>
+        </section>
         <section id="resumoSaida" class="jornada-historico" hidden aria-live="polite">
           <h3>Resumo da jornada</h3><p id="resumoHorario"></p>
           <dl class="metricas-jornada"><div><dt>Trabalhadas</dt><dd id="resumoTotal"></dd></div><div><dt>Em pausa</dt><dd id="resumoPausa"></dd></div><div id="blocoExtra"><dt>Extras</dt><dd id="resumoExtra"></dd></div></dl>
@@ -670,6 +675,7 @@
              <h3 style="margin: 0; font-size: 1.2rem; color: #fcd34d;">Visitas agendadas</h3>
              <button class="btn-logout" style="background:var(--card-bg); font-weight:700;" onclick="carregarItinerario(true); hapticFeedback()">🔄 Atualizar</button>
           </div>
+          <label id="filtroDataAgenda" hidden>Dia dos atendimentos <input type="date" id="diaAgenda" onchange="renderizarCalendarioAgenda(agendaCarregada)"></label>
           <input type="text" id="filtroBuscaAgenda" aria-label="Filtrar visitas" placeholder="Filtrar por cliente ou endereço" oninput="filtrarCardsAgenda()" style="margin-bottom:14px; padding:11px 14px; font-size:0.9rem;" />
           <div id="listaItinerario" style="text-align: center; color: var(--text-muted);">A carregar agenda...</div>
         </section>
@@ -677,7 +683,7 @@
 
       <!-- AVULSOS / PONTO MANUAL -->
       <div id="tab-form" class="tab-content">
-        <h2 class="titulo-area">Atendimento avulso</h2><div class="box visita-avulsa">
+        <h2 class="titulo-area">Atendimento avulso</h2><div id="boxVisitaAvulsa" class="box visita-avulsa">
           <h3 style="margin: 0 0 16px; font-size: 1.1rem; color: #38bdf8;">Registrar visita</h3>
           <label>Nome do Cliente / Local</label>
           <div class="input-wrapper"><input type="text" id="chkCliente" placeholder="Pesquisar cliente..." autocomplete="off" /></div>
@@ -1189,7 +1195,7 @@
     let chartMeuDesempenho = null, chartAdminBanco = null, mapaLeaflet = null, camadaPinos = null;
     let usuarioAutenticado = "", perfilAutenticado = "", statusGlobalPonto = "Saída";
     let todasRotas = [], dadosGeralGlobais = [], ausenciasEquipe = [], ultimoBancoConsolidado = [], cacheTodosAvisos = [];
-    let pendenteCliente = "", pendenteAcao = "", pendenteLinhaAgenda = null;
+    let pendenteCliente = "", pendenteAcao = "", pendenteLinhaAgenda = null, pendenteReferenciaAgenda;
     let currentRating = 0, tempoInicioExpediente = null, filaOffline = JSON.parse(localStorage.getItem('ponto_filaSync') || '[]');
     let estoqueGlobal = [], materiaisUsados = [];
     // 1. Função para exibir mensagens na tela que estava faltando
@@ -2661,6 +2667,12 @@
       safeSetDisplay('tela-login', 'none'); safeSetDisplay('tela-app', 'block'); safeSetDisplay('btnSair', 'block');
       
       aplicarPermissoesAbas();
+      if (!isAdmin()) {
+        const avulso = campoPonto('avulsoJornada');
+        avulso.append(campoPonto('boxVisitaAvulsa'));
+        avulso.hidden = false;
+        campoPonto('btnAbaAvulso').hidden = true;
+      }
 
       if (isAdmin()) { 
           carregarAusenciasEquipe(); carregarAprovacoes(); carregarListaAvisosAdmin(); carregarUsuariosAdmin();
@@ -2673,7 +2685,8 @@
     async function logout() { if (!await permitirLogout()) return; try { await callAPI('encerrarSessao'); } catch (err) { console.warn(err); } ['ponto_token', 'ponto_auth_nome', 'ponto_auth_perfil'].forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); location.reload(); }
 
     function abrirAba(id, btn) {
-      if (id === 'tab-jornada') carregarJornada();
+      if (id === 'tab-jornada') { carregarJornada(); carregarItinerario(); }
+      if (id === 'tab-itinerario') carregarItinerario();
       const abasExclusivasAdmin = ['tab-admin-ponto', 'tab-aprovacoes', 'tab-avisos', 'tab-usuarios', 'tab-estoque', 'tab-rotas'];
       if (abasExclusivasAdmin.includes(id) && !isAdmin()) {
          return alert("🔒 Acesso restrito ao Administrador.");
@@ -2720,10 +2733,18 @@
       if(!lista.length)return false;
       const caixa=campoPonto('bloqueioAgenda');caixa.replaceChildren();
       textoPonto(caixa,'strong','Atendimentos que precisam ser finalizados');
-      for(const v of lista)botaoCentro(caixa,v.cliente+' · '+v.status+' · Abrir atendimento',()=>{
-        if (!v.linha) { document.getElementById('chkCliente').value=v.cliente; abrirAba('tab-form',document.querySelector('[onclick*="tab-form"]')); return; }
-        abrirAba('tab-itinerario',campoPonto('btnAbaAgenda'));
-        document.getElementById('visita-'+v.linha)?.scrollIntoView({block:'center'});
+      for(const v of lista)botaoCentro(caixa,v.cliente+' · '+v.status+' · Abrir atendimento',async ()=>{
+        abrirAba('tab-jornada',campoPonto('btnMinhaJornada'));
+        periodoJornada(false);
+        if (!v.linha) {
+          campoPonto('chkCliente').value = v.cliente;
+          if (isAdmin()) abrirAba('tab-form',document.querySelector('[onclick*="tab-form"]'));
+          else { campoPonto('avulsoJornada').open = true; campoPonto('chkCliente').focus(); }
+          return;
+        }
+        visitasBloqueandoSaida.add(v.linha);
+        await carregarItinerario();
+        campoPonto('jornada-visita-' + v.linha)?.scrollIntoView({block:'center'});
         campoPonto('voltarAoPonto').hidden=false;
       });
       caixa.hidden=false;caixa.scrollIntoView({block:'center'});return true;
@@ -2876,35 +2897,78 @@
        document.querySelectorAll("#listaItinerario .card-itinerario").forEach(card => { card.style.display = card.innerText.toLowerCase().includes(termo) ? "block" : "none"; });
     }
 
+    let agendaCarregada = [];
+    let consultaAgenda = 0;
+    const visitasBloqueandoSaida = new Set();
+
+    function hojeAgenda() {
+      return new Date().toLocaleDateString('pt-BR', {timeZone:'America/Sao_Paulo'});
+    }
+
+    function renderizarCalendarioAgenda(dados) {
+      const dia = campoPonto('diaAgenda');
+      if (!dia.value) dia.value = hojeAgenda().split('/').reverse().join('-');
+      const data = dia.value.split('-').reverse().join('/');
+      const visitas = dados.filter(d => d.data === data).sort((a,b) => a.horario.localeCompare(b.horario));
+      const lista = campoPonto('listaItinerario');
+      lista.replaceChildren();
+      for (const visita of visitas) {
+        const card = document.createElement('article');
+        card.className = 'card-itinerario';
+        textoPonto(card,'strong',visita.horario + ' · ' + visita.cliente);
+        textoPonto(card,'p',[visita.endereco, visita.status].filter(Boolean).join(' · '));
+        lista.append(card);
+      }
+      if (!visitas.length) lista.textContent = 'Nenhum atendimento agendado para este dia.';
+      filtrarCardsAgenda();
+    }
+
     async function carregarItinerario(forcar = false) {
-      if(forcar) showLoading("A atualizar agenda...");
-      const nomeBusca = isAdmin() ? 'Admin' : usuarioAutenticado;
-      const dados = await callAPI('getItinerario', { nome: nomeBusca });
-      if(forcar) hideLoading();
-      if (Array.isArray(dados) && !dados.length) sessionStorage.removeItem('cacheAgenda_'+usuarioAutenticado);
-      if (!Array.isArray(dados)) { safeSetText('listaItinerario', dados?.erro || 'Não foi possível carregar a agenda.'); return; }
-      if (dados.length === 0) { safeSetHTML("listaItinerario", "Sua agenda está livre."); return; }
-      
+      const consulta = ++consultaAgenda;
+      if (forcar) showLoading('Atualizando agenda…');
+      let dados;
+      try { dados = await apiControle('getItinerario', {incluirConcluidos:!isAdmin()}); }
+      catch (erro) {
+        if (consulta === consultaAgenda) {
+          safeSetText('atendimentosJornada', 'Não foi possível atualizar os atendimentos.');
+          safeSetText('listaItinerario', erro.message);
+        }
+        return;
+      } finally { if (forcar) hideLoading(); }
+      if (consulta !== consultaAgenda) return;
+      agendaCarregada = dados;
       sessionStorage.setItem('cacheAgenda_' + usuarioAutenticado, JSON.stringify(dados));
-      const hojeStr = new Date().toLocaleDateString('pt-BR');
+      const hojeStr = hojeAgenda();
+      campoPonto('filtroDataAgenda').hidden = isAdmin();
+      if (!isAdmin()) renderizarCalendarioAgenda(dados);
+      renderizarVisitasOperacionais(dados.filter(d =>
+        d.tecnico === usuarioAutenticado && (d.data === hojeStr || d.status === 'Em Andamento' || d.slaStatus === 'Pausado' || visitasBloqueandoSaida.has(d.linha))
+      ), 'atendimentosJornada', hojeStr);
+      if (isAdmin()) renderizarVisitasOperacionais(dados, 'listaItinerario', hojeStr);
+    }
+
+    function renderizarVisitasOperacionais(dados, destino, hojeStr) {
+      const jornadaAtiva = destino === 'atendimentosJornada';
+      dados = dados.filter(d => !['Concluído','Perdida'].includes(d.status) || !jornadaAtiva);
       dados.forEach(d => { let peso = 3; if(d.prioridade === 'Crítica') peso = 0; else if(d.prioridade === 'Alta') peso = 1; else if(d.prioridade === 'Baixa') peso = 4; d.pesoPrioridade = peso; });
       dados.sort((a, b) => a.pesoPrioridade - b.pesoPrioridade);
       
       let html = "";
       dados.forEach(d => {
         if (d.status === 'Concluído') return;
+        const argCliente = escapeHTML(JSON.stringify(d.cliente));
         let isPerdida = d.status === 'Perdida', isAndamento = d.status === 'Em Andamento', isHoje = d.data === hojeStr;
         let corClasse = isPerdida ? 'perdida' : (isAndamento ? 'andamento' : 'pendente');
         let classPriori = d.prioridade === 'Crítica' ? 'p-critica' : (d.prioridade === 'Alta' ? 'p-alta' : 'p-normal');
         let prioridadeHtml = '<span class="prioridade-badge ' + classPriori + '">' + (d.prioridade || 'Normal') + '</span>';
-        let argForcar = "checkinGeolocalizado('" + d.cliente + "', 'Forçar Remoção', " + d.linha + ", '')";
+        let argForcar = `checkinGeolocalizado(${argCliente}, 'Forçar Remoção', ${d.linha}, '')`;
         let btnConcluirAdmin = isAdmin() ? `<button class="btn-logout" style="width:100%; margin-top:8px;" onclick="${argForcar}">✔ Forçar Remoção (Admin)</button>` : '';
         
         let endEncoded = encodeURIComponent(d.endereco || d.cliente);
         let botoesRota = `<div class="nav-pills">
              <a class="nav-pill" href="https://waze.com/ul?q=${endEncoded}&navigate=yes" target="_blank">🚗 Waze</a>
              <a class="nav-pill" href="https://www.google.com/maps/search/?api=1&query=${endEncoded}" target="_blank">🗺️ Maps</a>
-             <button type="button" class="nav-pill" onclick="abrirFichaTecnicaCliente('${d.cliente}')" style="color:var(--warning);">🔑 Ficha</button>
+             <button type="button" class="nav-pill" onclick="abrirFichaTecnicaCliente(${argCliente})" style="color:var(--warning);">🔑 Ficha</button>
           </div>`;
 
         let slaHtml = "", botoesGeo = "";
@@ -2913,22 +2977,22 @@
         } else if (isAndamento) {
             
             slaHtml = `<div class="sla-timer" data-sla-base="${d.slaTotalMs || 0}" data-sla-ativo="${d.slaAtivo ? 1 : 0}" data-sla-ts="${Date.now()}">⏱️ SLA: Calculando...</div>`;
-            botoesGeo = `<div style="display:flex; flex-direction:column; gap:10px;"><div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;"><button class="btn-acao" style="background:var(--warning); color:#000; margin:0;" onclick="checkinGeolocalizado('${d.cliente}', 'Saí (Indo para Base)', ${d.linha}, '')">🏢 P/ Base</button><button class="btn-acao" style="background:var(--danger); margin:0;" onclick="checkinGeolocalizado('${d.cliente}', 'Saí (Próx)', ${d.linha}, '')">🚶 Próximo</button></div><div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;"><button class="btn-acao" style="background:#ea580c; margin:0;" onclick="checkinGeolocalizado('${d.cliente}', 'Cliente Ausente', ${d.linha}, '')">🚫 Ausente</button><button class="btn-acao" style="background:#475569; margin:0;" onclick="checkinGeolocalizado('${d.cliente}', 'Saí (Fim de Expediente)', ${d.linha}, '')">🏠 Fim Expediente</button></div><button class="btn-logout" style="border-color:#fbbf24; color:#fbbf24; padding:10px;" onclick="checkinGeolocalizado('${d.cliente}', 'Pausa SLA', ${d.linha}, '')">⏸️ Pausar SLA (Espera)</button><button class="btn-logout" style="border-color:#38bdf8; color:#38bdf8; padding:10px;" onclick="prepararHandoff(${d.linha})">🔄 Transferir OS (Handoff)</button>${btnConcluirAdmin}</div>`;
+            botoesGeo = `<div style="display:flex; flex-direction:column; gap:10px;"><div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;"><button class="btn-acao" style="background:var(--warning); color:#000; margin:0;" onclick="checkinGeolocalizado(${argCliente}, 'Saí (Indo para Base)', ${d.linha}, '')">🏢 P/ Base</button><button class="btn-acao" style="background:var(--danger); margin:0;" onclick="checkinGeolocalizado(${argCliente}, 'Saí (Próx)', ${d.linha}, '')">✓ Finalizar atendimento</button></div><div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;"><button class="btn-acao" style="background:#ea580c; margin:0;" onclick="checkinGeolocalizado(${argCliente}, 'Cliente Ausente', ${d.linha}, '')">🚫 Ausente</button><button class="btn-acao" style="background:#475569; margin:0;" onclick="checkinGeolocalizado(${argCliente}, 'Saí (Fim de Expediente)', ${d.linha}, '')">🏠 Finalizar e bater saída</button></div><button class="btn-logout" style="border-color:#fbbf24; color:#fbbf24; padding:10px;" onclick="checkinGeolocalizado(${argCliente}, 'Pausa SLA', ${d.linha}, '')">⏸️ Pausar SLA (Espera)</button><button class="btn-logout" style="border-color:#38bdf8; color:#38bdf8; padding:10px;" onclick="prepararHandoff(${d.linha})">🔄 Transferir OS (Handoff)</button>${btnConcluirAdmin}</div>`;
         } else {
-            if (!isHoje && !isAdmin()) { botoesGeo = '<span style="color:var(--warning); font-size:0.85rem; font-weight:bold;">⏳ Apenas no dia ' + d.data + '</span>'; } 
-            else { botoesGeo = `<button class="btn-acao" style="background:var(--primary); margin:0;" onclick="checkinGeolocalizado('${d.cliente}', 'Cheguei', ${d.linha}, '')">📍 Cheguei no Local</button>${btnConcluirAdmin}`; }
+            if (!isHoje && !isAdmin() && d.slaStatus !== 'Pausado' && !visitasBloqueandoSaida.has(d.linha)) { botoesGeo = '<span style="color:var(--warning); font-size:0.85rem; font-weight:bold;">⏳ Apenas no dia ' + d.data + '</span>'; } 
+            else { botoesGeo = `<button class="btn-acao" style="background:var(--primary); margin:0;" onclick="checkinGeolocalizado(${argCliente}, 'Cheguei', ${d.linha}, '')">📍 Cheguei no Local</button>${btnConcluirAdmin}`; }
         }
         
-        let tagTecAdmin = isAdmin() ? `<small style="color:var(--warning); font-weight:bold; display:block;">👤 Técnico: ${d.tecnico}</small>` : '';
-        let blocoInfo = `<div style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--border); display:flex; flex-direction:column; gap:10px;"><small style="color:var(--text-muted); font-weight:bold;">🕒 ${d.data} às ${d.horario}</small>${botoesGeo}</div>`;
-        html += `<div id="visita-${d.linha}" class="card-itinerario ${corClasse}">${prioridadeHtml}${tagTecAdmin}<strong style="font-size:1.2rem; color:#38bdf8;">${d.cliente}</strong><br><small style="color:var(--text-muted);">📍 ${d.endereco}</small>${botoesRota}${slaHtml}${blocoInfo}</div>`;
+        let tagTecAdmin = isAdmin() ? `<small style="color:var(--warning); font-weight:bold; display:block;">👤 Técnico: ${escapeHTML(d.tecnico)}</small>` : '';
+        let blocoInfo = `<div style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--border); display:flex; flex-direction:column; gap:10px;"><small style="color:var(--text-muted); font-weight:bold;">🕒 ${escapeHTML(d.data)} às ${escapeHTML(d.horario)}</small>${botoesGeo}</div>`;
+        html += `<div id="${jornadaAtiva ? 'jornada-' : ''}visita-${d.linha}" class="card-itinerario ${corClasse}">${prioridadeHtml}${tagTecAdmin}<strong style="font-size:1.2rem; color:#38bdf8;">${escapeHTML(d.cliente)}</strong><br><small style="color:var(--text-muted);">📍 ${escapeHTML(d.endereco)}</small>${botoesRota}${slaHtml}${blocoInfo}</div>`;
       });
-      safeSetHTML("listaItinerario", html || '<div style="text-align:center; color:var(--text-muted); font-weight:500;">Agenda livre.</div>');
+      safeSetHTML(destino, html || '<div style="text-align:center; color:var(--text-muted); font-weight:500;">Agenda livre.</div>');
     }
 
     async function checkinGeolocalizado(cliente, tipo, linhaAgenda, coordsCadastradas) {
       if (tipo === 'Forçar Remoção') { 
-          if(confirm("Remover este compromisso?")) { executarComLoader("A forçar remoção...", async () => { await apiControle('atualizarStatusItinerario', { linha: linhaAgenda, status: 'Concluído' }); sessionStorage.removeItem('cacheAgenda_' + usuarioAutenticado); carregarItinerario(false); }); } 
+          if(confirm("Remover este compromisso?")) { executarComLoader("A forçar remoção...", async () => { await apiControle('atualizarStatusItinerario', { linha: linhaAgenda, status: 'Perdida', descartar:true }); sessionStorage.removeItem('cacheAgenda_' + usuarioAutenticado); carregarItinerario(false); }); } 
           return; 
       }
       if (tipo === 'Pausa SLA') {
@@ -2936,13 +3000,9 @@
          return;
       }
 
-      executarComLoader("A registar check-in...", async () => {
-         let locUrl = await obterLocalizacao();
-         let ehBase = cliente.toLowerCase().includes('base') || cliente.toLowerCase().includes('interno');
-         
-         if (ehBase) { await processarVisita(cliente, tipo, linhaAgenda, locUrl, ""); return; }
-         if (tipo.includes('Saí') || tipo === 'Cliente Ausente') { hideLoading(); prepararModalAgenda(cliente, tipo, linhaAgenda); return; }
-         await processarVisita(cliente, tipo, linhaAgenda, locUrl, "");
+      if (tipo.includes('Saí') || tipo === 'Cliente Ausente') { prepararModalAgenda(cliente, tipo, linhaAgenda); return; }
+      return executarComLoader('Registrando chegada…', async () => {
+        await processarVisita(cliente, tipo, linhaAgenda, await obterLocalizacao());
       });
     }
 
@@ -2951,17 +3011,13 @@
       const cli = elCli.value.trim(); if(!cli) return alert("Informe o local avulso.");
 
       let ehBase = cli.toLowerCase().includes('base') || cli.toLowerCase().includes('interno');
-      if(acao.includes('Saí') && !ehBase) { prepararModalAvulso(acao); return; }
+      if(acao.includes('Saí')) { prepararModalAvulso(acao); return; }
       
       executarComLoader("A gravar check-in...", async () => {
          let loc = await obterLocalizacao(), batInfo = await obterInfoBateria();
-         let logAcao = ehBase ? (acao === 'Cheguei' ? "Interno Base (Início)" : "Interno Base (Fim)") : acao;
-         if (acao.includes('Fim de Expediente')) {
-           await finalizarComPonto({origem:'avulsa', cliente:cli, observacao:batInfo}, loc);
-         } else {
-           await confirmarEntradaVisita(acao,cli,loc);
-           await apiControle('registrarCheckin', {cliente:cli, acao:logAcao, observacao:'Visita Avulsa' + batInfo, nomeColaborador:usuarioAutenticado, localizacao:loc});
-         }
+         const logAcao = ehBase ? 'Interno Base (Início)' : acao;
+         await confirmarEntradaVisita(acao,cli,loc);
+         await apiControle('registrarCheckin', {cliente:cli, acao:logAcao, observacao:'Visita Avulsa' + batInfo, nomeColaborador:usuarioAutenticado, localizacao:loc});
          elCli.value = ""; carregarHistoricoEAtualizarBotoes(usuarioAutenticado); exibirMsg("Registado!", false);
       });
     }
@@ -2972,32 +3028,34 @@
     }
 
     async function confirmarEntradaVisita(acao, cliente, loc) {
-      if (acao !== 'Cheguei' || statusGlobalPonto !== 'Saída') return;
+      if (acao !== 'Cheguei') return;
+      await carregarJornada();
+      if (jornada?.ultima && jornada.ultima.tipo !== 'Saída' || !jornada?.ultima && statusGlobalPonto !== 'Saída') return;
       const res = await enviarPonto({tipoRegistro:'Entrada', nomeColaborador:usuarioAutenticado, observacao:'Início: ' + cliente, localizacao:loc});
       if (!res?.sucesso) throw new Error(res?.erro || 'Entrada aguardando sincronização. Registre a chegada após a confirmação.');
     }
 
-    async function processarVisita(cliente, tipo, linhaAgenda, loc, linksExtra) {
-      let ehBase = cliente.toLowerCase().includes('base') || cliente.toLowerCase().includes('interno');
-      let logAcao = tipo === 'Cliente Ausente' ? "Saí (Ausente)" : tipo;
-      if(ehBase) logAcao = tipo === 'Cheguei' ? "Interno Base (Início)" : "Interno Base (Fim)";
-
-      let batInfo = await obterInfoBateria();
-      const agenda = JSON.parse(sessionStorage.getItem('cacheAgenda_' + usuarioAutenticado) || '[]');
-      const visita = agenda.find(v => v.linha === linhaAgenda && v.cliente === cliente);
-      if (!visita?.referencia) { await carregarItinerario(false); throw new Error('Agenda atualizada. Selecione o atendimento novamente.'); }
+    async function processarVisita(cliente, tipo, linhaAgenda, loc, comprovante, referenciaOriginal) {
+      const visita = agendaCarregada.find(v => v.linha === linhaAgenda && v.cliente === cliente);
+      if (!visita?.referencia || (comprovante && referenciaOriginal !== visita.referencia)) { await carregarItinerario(); throw new Error('Confira a agenda e selecione o atendimento novamente.'); }
       if (tipo.includes('Fim de Expediente')) {
-        await finalizarComPonto({origem:'agenda', cliente, linha:linhaAgenda, referencia:visita.referencia, observacao:linksExtra + batInfo}, loc);
+        await finalizarComPonto({origem:'agenda', cliente, linha:linhaAgenda, referencia:visita.referencia, comprovante}, loc);
       } else {
         await confirmarEntradaVisita(tipo, cliente, loc);
         const status = tipo === 'Cheguei' ? 'Em Andamento' : tipo === 'Cliente Ausente' ? 'Perdida' : 'Concluído';
-        const sla = tipo !== 'Cheguei' ? await callAPI('obterSLA', {linha:linhaAgenda}) : null;
-        if (sla?.totalMs > 0) linksExtra += ' [SLA Fim: ' + obterDuracaoSlaFormatada(sla.totalMs).texto + ']';
-        await apiControle('atualizarStatusItinerario', {linha:linhaAgenda, referencia:visita.referencia, status});
-        await apiControle('registrarCheckin', {cliente, acao:logAcao, observacao:'Via Agenda ' + linksExtra + batInfo, nomeColaborador:usuarioAutenticado, localizacao:loc});
+        await apiControle('atualizarStatusItinerario', {
+          linha:linhaAgenda, referencia:visita.referencia, status,
+          finalizacao:tipo === 'Cheguei' ? undefined : {acao:tipo, localizacao:loc, comprovante}
+        });
+        if (tipo === 'Cheguei') {
+          await apiControle('registrarCheckin', {cliente, acao:tipo, observacao:'Via Agenda', nomeColaborador:usuarioAutenticado, localizacao:loc});
+        }
       }
       if (tipo !== 'Cheguei') localStorage.removeItem('sla_start_' + linhaAgenda);
-      sessionStorage.removeItem('cacheAgenda_' + usuarioAutenticado); carregarItinerario(false); carregarHistoricoEAtualizarBotoes(usuarioAutenticado); exibirMsg("Concluído!", false);
+      await carregarItinerario();
+      carregarJornada();
+      carregarHistoricoEAtualizarBotoes(usuarioAutenticado);
+      exibirMsg(tipo === 'Cheguei' ? 'Chegada registrada.' : 'Atendimento finalizado.', false);
     }
 
     async function carregarEstoque() {
@@ -3043,7 +3101,8 @@
     function removeMaterial(idx) { materiaisUsados.splice(idx, 1); atualizarUI_Materiais(); }
 
     function prepararModalAgenda(cliente, acao, linha) { 
-        pendenteCliente = cliente; pendenteAcao = acao; pendenteLinhaAgenda = linha; 
+        pendenteCliente = cliente; pendenteAcao = acao; pendenteLinhaAgenda = linha;
+        pendenteReferenciaAgenda = agendaCarregada.find(v => v.linha === linha && v.cliente === cliente)?.referencia; 
         
         // Checklist limpo por padrão
         document.querySelectorAll('.chk-os-req').forEach(chk => chk.checked = false);
@@ -3082,11 +3141,19 @@
     let canvas, ctx, assinando = false, isAssinaturaVazia = true;
     function initAssinatura() {
        canvas = document.getElementById('canvasAssinatura'); if(!canvas) return; ctx = canvas.getContext('2d');
-       const startPos = (e) => { assinando = true; draw(e); }; const endPos = () => { assinando = false; ctx.beginPath(); };
-       const draw = (e) => { 
-           if(!assinando) return; e.preventDefault(); isAssinaturaVazia = false;
-           const rect = canvas.getBoundingClientRect(), x = (e.clientX || e.touches[0].clientX) - rect.left, y = (e.clientY || e.touches[0].clientY) - rect.top; 
-           ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); 
+       const ponto = e => {
+         const rect = canvas.getBoundingClientRect(), toque = e.touches?.[0] || e;
+         return [(toque.clientX - rect.left) * canvas.width / rect.width, (toque.clientY - rect.top) * canvas.height / rect.height];
+       };
+       const startPos = e => { e.preventDefault(); assinando = true; ctx.beginPath(); ctx.moveTo(...ponto(e)); };
+       const endPos = () => { assinando = false; ctx.beginPath(); };
+       const draw = e => {
+         if (!assinando) return;
+         e.preventDefault();
+         const xy = ponto(e);
+         ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineTo(...xy); ctx.stroke();
+         ctx.beginPath(); ctx.moveTo(...xy);
+         isAssinaturaVazia = false;
        };
        canvas.addEventListener('mousedown', startPos); canvas.addEventListener('mouseup', endPos); canvas.addEventListener('mousemove', draw);
        canvas.addEventListener('touchstart', startPos, {passive:false}); canvas.addEventListener('touchend', endPos); canvas.addEventListener('touchmove', draw, {passive:false});
@@ -3095,10 +3162,16 @@
 
     function enviarComprovativoEFechar() {
        const fotoInput = document.getElementById('fotoVisita'); 
+       const clienteAtual = pendenteCliente;
        let textoOS = document.getElementById('txtObservacaoOS') ? document.getElementById('txtObservacaoOS').value.trim() : "";
        
        if (pendenteAcao === 'Cliente Ausente' && (!fotoInput || !fotoInput.files || !fotoInput.files[0])) return alert("A foto do local é obrigatória para registar ausência.");
        
+       const ausente = pendenteAcao === 'Cliente Ausente';
+       if (!ausente && !textoOS) return alert('Descreva o que foi feito no chamado.');
+       if (!ausente && !currentRating) return alert('Colete a avaliação do cliente.');
+       if (!ausente && (!canvas || isAssinaturaVazia)) return alert('Colete a assinatura do cliente.');
+       if (!navigator.onLine) return alert('Conecte-se para enviar os comprovantes e finalizar o atendimento.');
        // VALIDAÇÃO DE CHECKLIST DINÂMICO
        let checklistSelecionado = [];
        document.querySelectorAll('.chk-os-req:checked').forEach(chk => checklistSelecionado.push(chk.value));
@@ -3108,50 +3181,53 @@
        let textoChecklistHTML = checklistSelecionado.length > 0 ? `\n\n[Checklist Executado]:\n- ` + checklistSelecionado.join(`\n- `) : "";
        let textoFinalOS = textoOS + textoChecklistHTML;
 
-       fecharModal(); localStorage.removeItem('rascunho_os_' + usuarioAutenticado);
-       
-       executarComLoader("A gerar OS e concluir...", async () => {
-           let linksExtra = ""; let urlAssinaturaOS = "";
-           if(currentRating > 0) linksExtra += " [Avaliação: " + currentRating + "⭐]";
-           if(materiaisUsados.length > 0) linksExtra += " [Materiais Usados: " + materiaisUsados.length + "]";
+       const botao = campoPonto('btnConfirmarModal');
+       if (botao.disabled) return;
+       botao.disabled = true;
+       executarComLoader('Enviando comprovantes…', async () => {
+           const comprovante = {relato:textoFinalOS, avaliacao:currentRating};
+           let urlAssinaturaOS = '';
+           if (fotoInput?.files?.[0]) {
+               const foto = await new Promise((resolve,reject) => {
+                 const reader = new FileReader();
+                 reader.onload = () => resolve(reader.result);
+                 reader.onerror = () => reject(new Error('Não foi possível ler a foto.'));
+                 reader.readAsDataURL(fotoInput.files[0]);
+               });
+               const res = await apiControle('uploadComprovativo', {base64:foto, nomeArquivo:'Foto_' + Date.now(), tipoComprovante:ausente ? 'ausencia' : 'foto'});
+               comprovante.fotoId = res.id;
+           }
+           if (!ausente) {
+               const res = await apiControle('uploadComprovativo', {base64:canvas.toDataURL('image/png'), nomeArquivo:'Assinatura_' + Date.now() + '.png', tipoComprovante:'assinatura'});
+               comprovante.assinaturaId = res.id;
+               urlAssinaturaOS = res.url;
+           }
 
-           if (fotoInput && fotoInput.files && fotoInput.files[0]) {
-               const reader = new FileReader(); 
-               const fotoResult = await new Promise((res) => { reader.onload = (e) => res(e.target.result); reader.readAsDataURL(fotoInput.files[0]); });
-               if(navigator.onLine) { 
-                   const resF = await callAPI('uploadComprovativo', { base64: fotoResult, nomeArquivo: `Foto_${pendenteCliente}_${Date.now()}.jpg` }); 
-                   if(resF.sucesso) linksExtra += " [Foto: " + resF.url + "]"; 
-               }
-           }
-           
-           if(canvas && !isAssinaturaVazia && pendenteAcao !== 'Cliente Ausente' && navigator.onLine) {
-               const resA = await callAPI('uploadComprovativo', { base64: canvas.toDataURL('image/png'), nomeArquivo: `Assinatura_${pendenteCliente}_${Date.now()}.png` }); 
-               if(resA.sucesso) { linksExtra += " [Assinatura: " + resA.url + "]"; urlAssinaturaOS = resA.url; } 
-           }
-           if(textoOS) linksExtra += " | OS: " + textoOS;
-           
-           let loc = await obterLocalizacao();
-           if (pendenteLinhaAgenda) { 
-               await processarVisita(pendenteCliente, pendenteAcao, pendenteLinhaAgenda, loc, linksExtra); 
-           } else { 
+           const loc = await obterLocalizacao();
+           if (pendenteLinhaAgenda) {
+               await processarVisita(pendenteCliente, pendenteAcao, pendenteLinhaAgenda, loc, comprovante, pendenteReferenciaAgenda);
+           } else {
                if (pendenteAcao.includes('Fim de Expediente')) {
-                 await finalizarComPonto({origem:'avulsa',cliente:pendenteCliente,observacao:linksExtra}, loc);
+                 await finalizarComPonto({origem:'avulsa',cliente:pendenteCliente,comprovante}, loc);
                } else {
-                 await apiControle('registrarCheckin', { cliente: pendenteCliente, acao: pendenteAcao, observacao: 'Visita Avulsa' + linksExtra, nomeColaborador: usuarioAutenticado, localizacao: loc });
+                 await apiControle('registrarCheckin', {cliente:pendenteCliente, acao:pendenteAcao, observacao:'Visita Avulsa', localizacao:loc, comprovante});
                }
-               let elCli = document.getElementById('chkCliente'); if(elCli) elCli.value = ""; 
-               carregarHistoricoEAtualizarBotoes(usuarioAutenticado); 
+               campoPonto('chkCliente').value = '';
+               carregarHistoricoEAtualizarBotoes(usuarioAutenticado);
+               exibirMsg('Atendimento finalizado.', false);
            }
+           fecharModal();
+           localStorage.removeItem('rascunho_os_' + usuarioAutenticado);
 
            if (pendenteAcao !== 'Cliente Ausente' && navigator.onLine) {
                let dataAgoraLimpa = new Date().toLocaleString('pt-BR').replace(',', '');
-               let osRes = await callAPI('gerarOS', { cliente: pendenteCliente, tecnico: usuarioAutenticado, observacao: textoFinalOS, assinaturaUrl: urlAssinaturaOS, dataHora: dataAgoraLimpa, materiais: materiaisUsados });
+               let osRes = await callAPI('gerarOS', { cliente: clienteAtual, tecnico: usuarioAutenticado, observacao: textoFinalOS, assinaturaUrl: urlAssinaturaOS, dataHora: dataAgoraLimpa, materiais: materiaisUsados });
                if(osRes && osRes.sucesso) { 
                    window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent("Olá! Segue a Ordem de Serviço:\n\n📄 Visualizar Relatório: " + osRes.url), '_blank');
                    carregarEstoque(); 
                }
            }
-       });
+       }).finally(() => { botao.disabled = false; });
     }
 
     function enviarSolicitacao() {
