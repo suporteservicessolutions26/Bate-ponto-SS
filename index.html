@@ -595,6 +595,7 @@
           <aside id="lembreteSaida" hidden role="status"><strong>Confira a saída desta jornada</strong><p id="textoLembrete"></p><button type="button" onclick="consultarTurnoAberto()">Ver batidas do turno</button></aside>
           <time id="horaJornada" aria-label="Horário atual">--:--</time>
           <p id="jornadaEstado" role="status">Consultando as batidas…</p>
+          <p id="jornadaDivergencia" role="status" hidden></p>
           <button id="jornadaAcao" class="jornada-principal" disabled onclick="acionarJornada(this.dataset.tipo)">Aguarde</button>
           <button id="jornadaSaida" class="jornada-secundaria" hidden onclick="acionarJornada('Saída')">Encerrar jornada</button>
         </div>
@@ -2541,8 +2542,17 @@
       const fila = pendenciasBatida(usuarioAutenticado);
       const pendente = fila[fila.length - 1];
       el('resumoSaida').hidden = true;
+      el('jornadaDivergencia').hidden = true;
       if (!jornada) {
-        el('jornadaEstado').textContent = pendente ? 'Aguardando confirmação da batida.' : 'Conecte-se para consultar a jornada.';
+        const saidaAnterior = tipo === 'Saída' && ultima && ultima.dataHora.slice(0,10) !== hoje;
+      const visitaAtiva = agendaCarregada.some(v => v.tecnico === usuarioAutenticado && v.status === 'Em Andamento');
+      const divergencia = !pendente && visitaAtiva && (!tipo || tipo === 'Saída');
+      if (divergencia) {
+        const aviso = el('jornadaDivergencia');
+        aviso.hidden = false;
+        aviso.textContent = 'A agenda tem um atendimento em andamento, mas o ponto ainda não confirma uma entrada. Se você já bateu o ponto, atualize a jornada. Para registrar o horário real de uma entrada que faltou, use Esqueci uma batida.';
+      }
+      el('jornadaEstado').textContent = pendente ? 'Aguardando confirmação da batida.' : 'Conecte-se para consultar a jornada.';
         acao.textContent = 'Atualizar jornada'; acao.dataset.tipo = ''; acao.disabled = !navigator.onLine;
         el('jornadaVazia').textContent = 'Histórico indisponível.';
         return;
@@ -2567,7 +2577,7 @@
         item.textContent = ajuste.tipo + ' · ' + ajuste.dataHora.slice(0, 16) + ' · ' + (ajuste.status === 'Pendente' ? 'Aguardando aprovação' : ajuste.status);
         pedidos.append(item);
       }
-      if (!pendente && jornada.ultima && jornada.ultima.tipo === 'Saída' && jornada.resumo && jornada.resumo.pausa != null) {
+      if (!pendente && jornada.ultima?.tipo === 'Saída' && jornada.ultima.dataHora.slice(0,10) === hoje && jornada.resumo?.pausa != null) {
         el('resumoSaida').hidden = false;
         el('resumoHorario').textContent = 'Saída em ' + jornada.ultima.dataHora.slice(0, 16);
         el('resumoTotal').textContent = jornada.resumo.total;
@@ -2585,7 +2595,7 @@
       const trabalhando = tipo === 'Entrada' || tipo === 'Retorno';
       const proxima = trabalhando ? 'Pausa' : tipo === 'Pausa' ? 'Retorno' : 'Entrada';
       const horario = ultima ? ultima.dataHora.slice(11, 16) + (ultima.dataHora.slice(0, 10) === hoje ? '' : ' de ' + ultima.dataHora.slice(0, 5)) : '';
-      el('jornadaEstado').textContent = pendente ? pendente.tipoRegistro + ' salva no aparelho · ' + fila.length + ' por confirmar' + (tipo === 'Saída' ? ' · Resumo disponível após sincronizar.' : '') : tipo === 'Pausa' ? 'Em pausa desde ' + horario : trabalhando ? 'Em expediente desde ' + horario : tipo === 'Saída' ? 'Jornada encerrada às ' + horario : 'Jornada ainda não iniciada';
+      el('jornadaEstado').textContent = pendente ? pendente.tipoRegistro + ' salva no aparelho · ' + fila.length + ' por confirmar' + (tipo === 'Saída' ? ' · Resumo disponível após sincronizar.' : '') : tipo === 'Pausa' ? 'Em pausa desde ' + horario : trabalhando ? 'Em expediente desde ' + horario : tipo === 'Saída' && !saidaAnterior ? 'Jornada encerrada às ' + horario : 'Nenhuma entrada confirmada hoje';
       acao.dataset.tipo = proxima;
       acao.textContent = { Entrada: 'Registrar entrada', Pausa: 'Iniciar pausa', Retorno: 'Registrar retorno do almoço' }[proxima];
       acao.disabled = registrandoJornada;
@@ -3077,6 +3087,7 @@
         d.tecnico === usuarioAutenticado && (d.data === hojeStr || d.status === 'Em Andamento' || d.slaStatus === 'Pausado' || visitasBloqueandoSaida.has(d.linha))
       ), 'atendimentosJornada', hojeStr);
       if (isAdmin()) renderizarVisitasOperacionais(dados, 'listaItinerario', hojeStr);
+      if (jornada) desenharJornada();
     }
 
     function renderizarVisitasOperacionais(dados, destino, hojeStr) {
@@ -3161,8 +3172,10 @@
 
     async function confirmarEntradaVisita(acao, cliente, loc) {
       if (acao !== 'Cheguei') return;
-      await carregarJornada();
-      if (jornada?.ultima && jornada.ultima.tipo !== 'Saída' || !jornada?.ultima && statusGlobalPonto !== 'Saída') return;
+      const atual = await apiControle('getMinhaJornada');
+      if (!Array.isArray(atual.batidas)) throw new Error('Não foi possível confirmar a jornada na planilha.');
+      if (atual.ultima?.tipo === 'Pausa') throw new Error('Registre o retorno da pausa antes de iniciar o atendimento.');
+      if (['Entrada','Retorno'].includes(atual.ultima?.tipo)) return;
       const res = await enviarPonto({tipoRegistro:'Entrada', nomeColaborador:usuarioAutenticado, observacao:'Início: ' + cliente, localizacao:loc});
       if (!res?.sucesso) throw new Error(res?.erro || 'Entrada aguardando sincronização. Registre a chegada após a confirmação.');
     }
