@@ -1141,6 +1141,9 @@
       if (!response.ok) {
         throw new Error(result && result.erro ? result.erro : 'Erro HTTP ' + response.status + ' ao consultar o servidor.');
       }
+      if (result?.erro && /DriveApp\./i.test(result.erro) && /permission|permiss|authoriz|autoriz|scope/i.test(result.erro)) {
+        result.erro = 'O Google Drive precisa ser autorizado pelo responsável pelo sistema. Avise o gestor e tente novamente após a regularização.';
+      }
       if (result && result.erro) {
         console.warn('[callAPI] API informou erro:', action, result.erro);
       }
@@ -1260,12 +1263,6 @@
             badge.style.display = 'none';
          }
       }
-   }
-
-   // --- VERIFICADOR DE PERMISSÃO (ADMIN) ---
-   function isAdmin() {
-      const p = String(perfilAutenticado || "").trim().toLowerCase();
-      return p === 'admin' || p === 'administrador' || p === 'supervisao' || p === 'supervisão';
    }
 
     // --- VERIFICADOR DE PERMISSÃO (ADMIN) ---
@@ -1464,23 +1461,21 @@
     // =========================================================================
     // BLOCO 2 - WIKI TÉCNICA E GAMIFICAÇÃO
     // =========================================================================
-    const dadosWikiMock = [
-       { titulo: "IPs Padrão (Firewall Mikrotik)", desc: "Acesso: 192.168.88.1 | User: admin | Pass: (ver cofre)" },
-       { titulo: "Comandos Reset Print Server", desc: "No terminal CMD do cliente, executar: net stop spooler && del /Q /F /S %systemroot%\\System32\\Spool\\Printers\\*.* && net start spooler" },
-       { titulo: "Topologia Cliente XYZ", desc: "Gateway: 10.0.0.1. O servidor AD está no IP 10.0.0.10. Roteador principal no bastidor 2." }
-    ];
-
-    function carregarWiki() {
+    async function carregarWiki() {
       const lista = document.getElementById('listaWiki');
       lista.replaceChildren();
-      for (const artigo of dadosWikiMock) {
+      try {
+        const artigos = await apiControle('getWiki');
+        if (!Array.isArray(artigos)) throw new Error('Resposta inválida da Wiki.');
+      for (const artigo of artigos) {
         const card = document.createElement('details');
         card.className = 'wiki-card';
         const titulo = document.createElement('summary'), corpo = document.createElement('p');
         titulo.textContent = artigo.titulo; corpo.textContent = artigo.desc;
         card.append(titulo, corpo); lista.append(card);
       }
-      filtrarWiki();
+        filtrarWiki();
+      } catch (erro) { safeSetText('wikiResultado', erro.message); }
     }
     function filtrarWiki() {
       const normalizar = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -1494,13 +1489,26 @@
     }
 
     async function carregarRankingTopTech() {
-       const el = document.getElementById('listaRanking'); if(!el) return;
-       const html = `
-          <div style="display:flex; justify-content:space-between; padding:8px; border-bottom:1px solid var(--border);"><span>🥇 <b>Northon Duarte</b></span><span style="color:var(--accent);">48 OS | 4.9 ⭐</span></div>
-          <div style="display:flex; justify-content:space-between; padding:8px; border-bottom:1px solid var(--border);"><span>🥈 <b>Victor Rodrigues</b></span><span style="color:var(--accent);">42 OS | 4.7 ⭐</span></div>
-          <div style="display:flex; justify-content:space-between; padding:8px;"><span>🥉 <b>Alef Silva</b></span><span style="color:var(--accent);">39 OS | 4.6 ⭐</span></div>
-       `;
-       el.innerHTML = html;
+      const el = document.getElementById('listaRanking');
+      el.replaceChildren();
+      try {
+        const ranking = await apiControle('getRankingTopTech');
+        if (!Array.isArray(ranking)) throw new Error('Resposta inválida do ranking.');
+        const comAtendimentos = ranking.filter(item => item.os > 0);
+        for (const item of comAtendimentos) textoPonto(el,'p',item.nome + ' · ' + item.os + ' OS · ' + item.avaliacao + ' ⭐');
+        if (!comAtendimentos.length) el.textContent = 'Nenhum atendimento finalizado no período.';
+      } catch (erro) { el.textContent = erro.message; }
+    }
+
+    async function carregarMetricasPerfil() {
+      try {
+        const dados = await apiControle('getMetricasPerfil');
+        safeSetText('lblTMA', dados.tma);
+        safeSetText('lblAvaliacao', dados.totalAvaliacoes ? dados.avaliacao + ' ⭐' : 'Sem avaliações');
+      } catch (_) {
+        safeSetText('lblTMA', 'Indisponível');
+        safeSetText('lblAvaliacao', 'Indisponível');
+      }
     }
 
     // =========================================================================
@@ -1737,9 +1745,10 @@
 
     async function carregarListaAvisosAdmin() {
        if (!isAdmin()) return;
-       const lista = await callAPI('getTodosAvisosAdmin');
+       const lista = await apiControle('getTodosAvisosAdmin').catch(erro => ({erro:erro.message}));
        const div = document.getElementById('listaAvisosAdmin');
        if (!div) return;
+       if (lista.erro) { div.textContent = lista.erro; return; }
        if (!Array.isArray(lista) || lista.length === 0) {
           cacheTodosAvisos = [];
           div.innerHTML = "Nenhum aviso criado.";
@@ -1820,9 +1829,9 @@
        if (!isAdmin()) return;
        const div = document.getElementById('listaUsuariosAdmin');
        if (!div) return;
-       const res = await callAPI('getUsuariosAdmin', { solicitante: usuarioAutenticado });
+       const res = await apiControle('getUsuariosAdmin').catch(erro => ({erro:erro.message}));
        if (!res || res.erro || !Array.isArray(res)) {
-          div.innerHTML = res && res.erro ? res.erro : "Erro ao carregar usuários.";
+          div.textContent = res && res.erro ? res.erro : "Erro ao carregar usuários.";
           return;
        }
        if (res.length === 0) {
@@ -2745,7 +2754,7 @@
       
       // BLOCO 2 - GATILHOS DA WIKI E RANKING
       if(id === 'tab-wiki') carregarWiki();
-      if(id === 'tab-hist') { carregarMeusAjustes(usuarioAutenticado); carregarRankingTopTech(); }
+      if(id === 'tab-hist') { carregarMeusAjustes(usuarioAutenticado); carregarRankingTopTech(); carregarMetricasPerfil(); }
       if(id === 'tab-radar') carregarRadar(); 
       if(id === 'tab-admin-ponto') carregarVisaoGeralPonto(); 
       if(id === 'tab-aprovacoes') carregarAprovacoes(); 
@@ -2858,12 +2867,12 @@
     async function carregarHistoricoEAtualizarBotoes(nome) {
       try {
           const dados = await callAPI('getMeuHistorico', { nomeColaborador: nome });
-          if (dados.erro) { atualizarRegraBotoes('Saída'); return; }
+          if (!Array.isArray(dados)) throw new Error(dados?.erro || 'Não foi possível consultar o histórico.');
           let visitasMes = 0, minExtra = 0, minTotal = 0, mesAtual = new Date().toLocaleDateString('pt-BR', {month:'2-digit', year:'numeric'}), html = "";
           if (Array.isArray(dados) && dados.length > 0) {
               [...dados].reverse().forEach(d => {
                  if(d.dataHora && d.dataHora.includes(mesAtual)) {
-                    if(d.tipo && d.tipo.includes('Saí') && !d.tipo.includes('Ponto')) visitasMes++;
+                    if(d.tipo?.startsWith('Saí ') && d.tipo !== 'Saí (Ausente)') visitasMes++;
                     if(d.tipo === 'Saída' && d.extra && d.extra !== '-') minExtra += horasParaMin(d.extra);
                     if(d.tipo === 'Saída' && d.total && d.total !== '-') minTotal += horasParaMin(d.total);
                  }
@@ -2874,8 +2883,7 @@
           
           // BLOCO 2 - ATUALIZAÇÃO DE MÉTRICAS VISUAIS (TMA e Avaliação - Mock inicial)
           safeSetText('lblVisitasMes', visitasMes);
-          safeSetText('lblTMA', '01:15'); 
-          safeSetText('lblAvaliacao', '4.8 ⭐'); 
+ 
           
           desenharMeuGrafico(minTotal, minExtra);
 
@@ -3183,7 +3191,8 @@
     }
 
     async function carregarEstoque() {
-       const res = await callAPI('getEstoque');
+       const res = await apiControle('getEstoque').catch(erro => ({erro:erro.message}));
+       if (res.erro) safeSetHTML('tblAdminEstoque','<tr><td colspan="3">' + escapeHTML(res.erro) + '</td></tr>');
        if(!res.erro && Array.isArray(res)) {
            estoqueGlobal = res; let sel = document.getElementById('selMaterial'); 
            if(sel) { sel.innerHTML = '<option value="">Selecionar peça...</option>'; res.forEach(item => { if (item.qtd > 0) sel.innerHTML += `<option value="${item.linha}">${escapeHTML(item.nome)} (Disp: ${item.qtd})</option>`; }); }
@@ -3345,8 +3354,12 @@
 
            if (pendenteAcao !== 'Cliente Ausente' && navigator.onLine) {
                let dataAgoraLimpa = new Date().toLocaleString('pt-BR').replace(',', '');
-               let osRes = await callAPI('gerarOS', { cliente: clienteAtual, tecnico: usuarioAutenticado, observacao: textoFinalOS, assinaturaUrl: urlAssinaturaOS, dataHora: dataAgoraLimpa, materiais: materiaisUsados });
+               let osRes = await apiControle('gerarOS', { cliente: clienteAtual, tecnico: usuarioAutenticado, observacao: textoFinalOS, assinaturaUrl: urlAssinaturaOS, assinaturaId: comprovante.assinaturaId, dataHora: dataAgoraLimpa, materiais: materiaisUsados }).catch(erro => {
+                   alert('Atendimento finalizado. A ordem de serviço não foi gerada. ' + erro.message);
+                   return null;
+               });
                if(osRes && osRes.sucesso) { 
+                   if (osRes.avisoEstoque) alert(osRes.avisoEstoque);
                    window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent("Olá! Segue a Ordem de Serviço:\n\n📄 Visualizar Relatório: " + osRes.url), '_blank');
                    carregarEstoque(); 
                }
@@ -3383,7 +3396,8 @@
 
     async function consultarHistoricoOSCliente(nomeCliente) {
        if (!nomeCliente) return alert("Informe ou selecione o cliente primeiro.");
-       showLoading("Buscando histórico técnico..."); const res = await callAPI('getHistoricoOSCliente', { cliente: nomeCliente }); hideLoading();
+       return executarComLoader('Buscando histórico técnico…', async () => {
+       const res = await apiControle('getHistoricoOSCliente', { cliente: nomeCliente });
        safeSetText("histCliTitulo", "Histórico: " + nomeCliente);
        if (!res || res.erro || !Array.isArray(res) || res.length === 0) {
           safeSetHTML("histCliCorpo", "<p style='text-align:center;'>Nenhum histórico anterior registrado para este cliente.</p>");
@@ -3399,6 +3413,7 @@
           safeSetHTML("histCliCorpo", html);
        }
        safeSetDisplay("modal-overlay", "block"); safeSetDisplay("modal-historico-cliente", "block");
+       });
     }
     function fecharModalHistoricoOS() { safeSetDisplay("modal-overlay", "none"); safeSetDisplay("modal-historico-cliente", "none"); }
 
@@ -3460,12 +3475,11 @@
 
     function carregarRadar(forcar = false) {
       inicializarMapaSeNecessario();
-      atualizarAlertasSLA();
+      if (isAdmin()) atualizarAlertasSLA();
       if(forcar) showLoading("A procurar posições...");
-      callAPI('getRadarEquipa').then(dados => {
-         hideLoading(); 
-         if (dados.erro || !Array.isArray(dados) || dados.length === 0) { safeSetHTML("areaRadar", "Sem localizações."); return; }
+      apiControle('getRadarEquipa').then(dados => {
          if (camadaPinos) camadaPinos.clearLayers();
+         if (!Array.isArray(dados) || dados.length === 0) { safeSetHTML("areaRadar", "Sem localizações."); return; }
          let bounds = [], ativos = 0, pausa = 0, fora = 0, html = ""; 
          dados.forEach(d => { 
              let ac = String(d.acao || ""), corHex = '#0088cc';
@@ -3485,7 +3499,7 @@
          }); 
          if (bounds.length > 0 && mapaLeaflet) { mapaLeaflet.fitBounds(bounds, { padding: [35, 35], maxZoom: 15 }); }
          safeSetText("radAtivos", ativos); safeSetText("radPausa", pausa); safeSetText("radFora", fora); safeSetHTML("areaRadar", html);
-      });
+      }).catch(erro => safeSetText("areaRadar", erro.message)).finally(() => { if (forcar) hideLoading(); });
     }
 
     function carregarVisaoGeralPonto() {
@@ -3611,14 +3625,14 @@
     }
 
     function carregarRotasServidor() {
-      callAPI('getDadosIniciaisRotas').then(res => {
+      apiControle('getDadosIniciaisRotas').then(res => {
          if(!res.erro) { 
              todasRotas = res.lancamentos || []; const selMes = document.getElementById("filtroMes"); if(!selMes) return;
              let vAtual = selMes.value; let h = '<option value="TODOS">Todos</option>'; res.mesesDisponiveis.forEach(m => { h += `<option value="${m}">${m}</option>`; }); 
              selMes.innerHTML = h; if(res.mesesDisponiveis.includes(vAtual) || vAtual === 'TODOS') selMes.value = vAtual; else if(res.mesesDisponiveis.length > 0) selMes.value = res.mesesDisponiveis[res.mesesDisponiveis.length - 1]; 
              filtrarRotas(); 
          }
-      });
+      }).catch(erro => safeSetHTML('tblRotas','<tr><td colspan="3">' + escapeHTML(erro.message) + '</td></tr>'));
     }
 
     function filtrarRotas() {
