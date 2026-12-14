@@ -2544,15 +2544,7 @@
       el('resumoSaida').hidden = true;
       el('jornadaDivergencia').hidden = true;
       if (!jornada) {
-        const saidaAnterior = tipo === 'Saída' && ultima && ultima.dataHora.slice(0,10) !== hoje;
-      const visitaAtiva = agendaCarregada.some(v => v.tecnico === usuarioAutenticado && v.status === 'Em Andamento');
-      const divergencia = !pendente && visitaAtiva && (!tipo || tipo === 'Saída');
-      if (divergencia) {
-        const aviso = el('jornadaDivergencia');
-        aviso.hidden = false;
-        aviso.textContent = 'A agenda tem um atendimento em andamento, mas o ponto ainda não confirma uma entrada. Se você já bateu o ponto, atualize a jornada. Para registrar o horário real de uma entrada que faltou, use Esqueci uma batida.';
-      }
-      el('jornadaEstado').textContent = pendente ? 'Aguardando confirmação da batida.' : 'Conecte-se para consultar a jornada.';
+        el('jornadaEstado').textContent = pendente ? 'Aguardando confirmação da batida.' : 'Conecte-se para consultar a jornada.';
         acao.textContent = 'Atualizar jornada'; acao.dataset.tipo = ''; acao.disabled = !navigator.onLine;
         el('jornadaVazia').textContent = 'Histórico indisponível.';
         return;
@@ -2595,6 +2587,14 @@
       const trabalhando = tipo === 'Entrada' || tipo === 'Retorno';
       const proxima = trabalhando ? 'Pausa' : tipo === 'Pausa' ? 'Retorno' : 'Entrada';
       const horario = ultima ? ultima.dataHora.slice(11, 16) + (ultima.dataHora.slice(0, 10) === hoje ? '' : ' de ' + ultima.dataHora.slice(0, 5)) : '';
+      const saidaAnterior = tipo === 'Saída' && ultima && ultima.dataHora.slice(0,10) !== hoje;
+      const visitaAtiva = agendaCarregada.some(v => v.tecnico === usuarioAutenticado && v.status === 'Em Andamento');
+      const divergencia = !pendente && visitaAtiva && (!tipo || tipo === 'Saída');
+      if (divergencia) {
+        const aviso = el('jornadaDivergencia');
+        aviso.hidden = false;
+        aviso.textContent = 'A agenda tem um atendimento em andamento, mas o ponto ainda não confirma uma entrada. Se você já bateu o ponto, atualize a jornada. Para registrar o horário real de uma entrada que faltou, use Esqueci uma batida.';
+      }
       el('jornadaEstado').textContent = pendente ? pendente.tipoRegistro + ' salva no aparelho · ' + fila.length + ' por confirmar' + (tipo === 'Saída' ? ' · Resumo disponível após sincronizar.' : '') : tipo === 'Pausa' ? 'Em pausa desde ' + horario : trabalhando ? 'Em expediente desde ' + horario : tipo === 'Saída' && !saidaAnterior ? 'Jornada encerrada às ' + horario : 'Nenhuma entrada confirmada hoje';
       acao.dataset.tipo = proxima;
       acao.textContent = { Entrada: 'Registrar entrada', Pausa: 'Iniciar pausa', Retorno: 'Registrar retorno do almoço' }[proxima];
